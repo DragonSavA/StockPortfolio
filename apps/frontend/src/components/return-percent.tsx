@@ -1,3 +1,4 @@
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useReturnMethod } from "@/hooks/use-return-method";
 import {
@@ -258,6 +259,7 @@ const SHOWN_TRANSFERS = 3;
  * and amount, and where to settle them.
  */
 function UnclassifiedTransfers({ transfers }: { transfers: PerformanceUnclassifiedTransfer[] }) {
+  const { isBasicMode } = useStockPortfolioMode();
   const { t } = useTranslation();
   const dateFormatting = useDateFormatting();
   const { accounts } = useAccounts({ filterActive: false, includeArchived: true });
@@ -293,9 +295,11 @@ function UnclassifiedTransfers({ transfers }: { transfers: PerformanceUnclassifi
           {t("account:more_count", { count: hidden })}
         </p>
       )}
-      <Link to="/health" className="text-xs underline underline-offset-4">
-        {t("common:notifications.review_the_details_in_the_health_center")}
-      </Link>
+      {!isBasicMode && (
+        <Link to="/health" className="text-xs underline underline-offset-4">
+          {t("common:notifications.review_the_details_in_the_health_center")}
+        </Link>
+      )}
     </div>
   );
 }

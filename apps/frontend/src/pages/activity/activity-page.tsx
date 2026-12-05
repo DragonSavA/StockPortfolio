@@ -8,6 +8,7 @@ import {
 import { useSpendingSettings } from "@/features/spending/hooks/use-spending-settings";
 import { SyncButton } from "@/features/wealthfolio-connect/components/sync-button";
 import { useShowConnectAccountLink } from "@/features/wealthfolio-connect/hooks/use-show-connect-account-link";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { connectPagePath } from "@/features/wealthfolio-connect/lib/connect-url";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { usePortfolios } from "@/hooks/use-portfolios";
@@ -104,6 +105,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
     }
   };
   const showConnectAccountLink = useShowConnectAccountLink();
+  const { isBasicMode } = useStockPortfolioMode();
   const [searchParams, setSearchParams] = useSearchParams();
   const activityUrlFilterKey = searchParams.toString();
   const activityUrlFilters = useMemo(
@@ -149,10 +151,11 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
   const [pageSize, setPageSize] = usePersistentState("activity-datagrid-page-size", 50);
 
   const {
-    isEnabled: isSpendingEnabled,
+    isEnabled: spendingEnabled,
     accountIds: spendingAccountIds,
     isLoading: isSpendingSettingsLoading,
   } = useSpendingSettings();
+  const isSpendingEnabled = spendingEnabled && !isBasicMode;
 
   const hasActivityUrlFilters =
     searchParams.has("account") ||
@@ -587,12 +590,16 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
             testId: "transfer-holdings-action",
             onClick: () => setShowBulkHoldingsForm(true),
           },
-          {
-            icon: Icons.House,
-            label: t("activity:page.add_personal_asset"),
-            testId: "add-personal-asset-action",
-            onClick: () => setShowAlternativeAssetModal(true),
-          },
+          ...(!isBasicMode
+            ? [
+                {
+                  icon: Icons.House,
+                  label: t("activity:page.add_personal_asset"),
+                  testId: "add-personal-asset-action",
+                  onClick: () => setShowAlternativeAssetModal(true),
+                },
+              ]
+            : []),
           ...(showConnectAccountLink
             ? [
                 {
@@ -605,18 +612,22 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
             : []),
         ],
       },
-      {
-        items: [
-          {
-            icon: Icons.ArrowLeftRight,
-            label: t("activity:transfer_review.title"),
-            testId: "match-transfers-action",
-            onClick: () => navigate("/activities/transfers"),
-          },
-        ],
-      },
+      ...(!isBasicMode
+        ? [
+            {
+              items: [
+                {
+                  icon: Icons.ArrowLeftRight,
+                  label: t("activity:transfer_review.title"),
+                  testId: "match-transfers-action",
+                  onClick: () => navigate("/activities/transfers"),
+                },
+              ],
+            },
+          ]
+        : []),
     ],
-    [handleEdit, navigate, showConnectAccountLink, t],
+    [handleEdit, isBasicMode, navigate, showConnectAccountLink, t],
   );
 
   const investmentActions = (

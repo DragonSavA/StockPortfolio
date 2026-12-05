@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { getAppInfo } from "@/adapters";
 import { ExternalLink } from "@/components/external-link";
+import { stockPortfolioIcon, STOCK_PORTFOLIO_NAME } from "@/features/stock-portfolio/branding";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { usePlatform } from "@/hooks/use-platform";
 import { useCheckForUpdates } from "@/hooks/use-updater";
 import { Button } from "@wealthfolio/ui/components/ui/button";
@@ -80,58 +82,81 @@ export default function AboutSettingsPage() {
       <Card>
         <CardHeader className="flex flex-row items-center gap-4">
           <img
-            src="/app-icon-192.png"
-            alt={t("settings:about_logo_alt")}
+            src={isStockPortfolioBuild ? stockPortfolioIcon : "/app-icon-192.png"}
+            alt={isStockPortfolioBuild ? STOCK_PORTFOLIO_NAME : t("settings:about_logo_alt")}
             className="h-12 w-12 rounded-md shadow"
           />
           <div className="flex flex-col">
-            <CardTitle className="text-xl">Wealthfolio</CardTitle>
+            <CardTitle className="text-xl">
+              {isStockPortfolioBuild ? STOCK_PORTFOLIO_NAME : "Wealthfolio"}
+            </CardTitle>
             <CardDescription>
               {t("settings:about_version", { version: version || "N/A" })}
             </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <p className="text-muted-foreground text-sm">{t("settings:about_tagline")}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {!isMobile && (
-                <Button size="sm" onClick={handleCheckForUpdates} disabled={isCheckingUpdate}>
-                  {t("settings:about_check_update_button")}
-                </Button>
-              )}
-              <ExternalLink
-                href="https://wealthfolio.app"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "inline-flex items-center gap-2",
-                )}
-              >
-                <Icons.Globe className="h-4 w-4" />
-                {t("settings:about_website_button")}
-              </ExternalLink>
-              <ExternalLink
-                href="https://wealthfolio.app/docs/introduction/"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "inline-flex items-center gap-2",
-                )}
-              >
-                <Icons.FileText className="h-4 w-4" />
-                {t("settings:about_docs_button")}
-              </ExternalLink>
-              <ExternalLink
-                href="https://github.com/wealthfolio/wealthfolio"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "inline-flex items-center gap-2",
-                )}
-              >
-                <Icons.ExternalLink className="h-4 w-4" />
-                {t("settings:about_github_button")}
-              </ExternalLink>
+          {isStockPortfolioBuild ? (
+            <div className="space-y-3">
+              <p className="text-muted-foreground text-sm">{t("stock-portfolio:about.tagline")}</p>
+              <p className="font-medium">{t("stock-portfolio:about.credit")}</p>
+              <div className="flex flex-wrap gap-3">
+                <ExternalLink
+                  href="https://github.com/DragonSavA/wealthfolio"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {t("stock-portfolio:about.repository")}
+                </ExternalLink>
+                <ExternalLink
+                  href="https://github.com/wealthfolio/wealthfolio"
+                  className={buttonVariants({ variant: "link", size: "sm" })}
+                >
+                  {t("stock-portfolio:about.upstream")}
+                </ExternalLink>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-muted-foreground text-sm">{t("settings:about_tagline")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isMobile && (
+                  <Button size="sm" onClick={handleCheckForUpdates} disabled={isCheckingUpdate}>
+                    {t("settings:about_check_update_button")}
+                  </Button>
+                )}
+                <ExternalLink
+                  href="https://wealthfolio.app"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "inline-flex items-center gap-2",
+                  )}
+                >
+                  <Icons.Globe className="h-4 w-4" />
+                  {t("settings:about_website_button")}
+                </ExternalLink>
+                <ExternalLink
+                  href="https://wealthfolio.app/docs/introduction/"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "inline-flex items-center gap-2",
+                  )}
+                >
+                  <Icons.FileText className="h-4 w-4" />
+                  {t("settings:about_docs_button")}
+                </ExternalLink>
+                <ExternalLink
+                  href="https://github.com/wealthfolio/wealthfolio"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "inline-flex items-center gap-2",
+                  )}
+                >
+                  <Icons.ExternalLink className="h-4 w-4" />
+                  {t("settings:about_github_button")}
+                </ExternalLink>
+              </div>
+            </div>
+          )}
 
           {!isMobile && (
             <>
@@ -190,61 +215,62 @@ export default function AboutSettingsPage() {
             </>
           )}
 
-          <Separator />
+          {!isStockPortfolioBuild && (
+            <div className="space-y-4">
+              <Separator />
+              <p className="text-muted-foreground text-sm">
+                {t("settings:about_support_message")}{" "}
+                <span className="font-mono font-semibold select-all">support@wealthfolio.app</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <ExternalLink
+                  href="mailto:support@wealthfolio.app"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "inline-flex items-center gap-2",
+                  )}
+                >
+                  <Icons.ExternalLink className="h-4 w-4" />
+                  {t("settings:about_email_button")}
+                </ExternalLink>
+                <ExternalLink
+                  href="https://github.com/wealthfolio/wealthfolio/issues"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "inline-flex items-center gap-2",
+                  )}
+                >
+                  <Icons.AlertCircle className="h-4 w-4" />
+                  {t("settings:about_report_issue_button")}
+                </ExternalLink>
+              </div>
 
-          <div className="space-y-4">
-            <p className="text-muted-foreground text-sm">
-              {t("settings:about_support_message")}{" "}
-              <span className="font-mono font-semibold select-all">support@wealthfolio.app</span>
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <ExternalLink
-                href="mailto:support@wealthfolio.app"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "inline-flex items-center gap-2",
-                )}
-              >
-                <Icons.ExternalLink className="h-4 w-4" />
-                {t("settings:about_email_button")}
-              </ExternalLink>
-              <ExternalLink
-                href="https://github.com/wealthfolio/wealthfolio/issues"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "inline-flex items-center gap-2",
-                )}
-              >
-                <Icons.AlertCircle className="h-4 w-4" />
-                {t("settings:about_report_issue_button")}
-              </ExternalLink>
+              <Separator />
+
+              <p className="text-muted-foreground text-sm">
+                <ExternalLink
+                  href="https://wealthfolio.app/legal/privacy-policy"
+                  className="hover:text-foreground underline underline-offset-4"
+                >
+                  {t("settings:about_privacy_policy")}
+                </ExternalLink>
+                <span className="mx-2">•</span>
+                <ExternalLink
+                  href="https://wealthfolio.app/legal/terms-of-use"
+                  className="hover:text-foreground underline underline-offset-4"
+                >
+                  {t("settings:about_terms_of_use")}
+                </ExternalLink>
+                <span className="mx-2">•</span>
+                <ExternalLink
+                  href="https://wealthfolio.app"
+                  className="hover:text-foreground underline underline-offset-4"
+                >
+                  {t("settings:about_website_button")}
+                </ExternalLink>
+              </p>
             </div>
-
-            <Separator />
-
-            <p className="text-muted-foreground text-sm">
-              <ExternalLink
-                href="https://wealthfolio.app/legal/privacy-policy"
-                className="hover:text-foreground underline underline-offset-4"
-              >
-                {t("settings:about_privacy_policy")}
-              </ExternalLink>
-              <span className="mx-2">•</span>
-              <ExternalLink
-                href="https://wealthfolio.app/legal/terms-of-use"
-                className="hover:text-foreground underline underline-offset-4"
-              >
-                {t("settings:about_terms_of_use")}
-              </ExternalLink>
-              <span className="mx-2">•</span>
-              <ExternalLink
-                href="https://wealthfolio.app"
-                className="hover:text-foreground underline underline-offset-4"
-              >
-                {t("settings:about_website_button")}
-              </ExternalLink>
-            </p>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1,11 +1,34 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import copy from "@/i18n/locales/en/settings.json";
+import forkCopy from "@/i18n/locales/en/stock-portfolio.json";
+import { StockPortfolioModeProvider } from "@/features/stock-portfolio/mode";
+import GeneralSettingsPage from "./general/general-page";
 import SettingsLayout from "./settings-layout";
 
-const mocks = vi.hoisted(() => ({ platform: { isTauri: true, isMobile: false } }));
+const mocks = vi.hoisted(() => ({
+  platform: { isTauri: true, isMobile: false },
+  stockPortfolio: false,
+}));
+vi.mock("@/features/stock-portfolio/build", () => ({
+  get isStockPortfolioBuild() {
+    return mocks.stockPortfolio;
+  },
+}));
+vi.mock("./general/currency-settings", () => ({ BaseCurrencySettings: () => null }));
+vi.mock("./general/language-region-settings", () => ({ LanguageRegionSettings: () => null }));
+vi.mock("./general/return-method-settings", () => ({
+  ReturnMethodSettings: () => <div data-testid="return-method" />,
+}));
+vi.mock("./general/exchange-rates/exchange-rates-settings", () => ({
+  ExchangeRatesSettings: () => null,
+}));
+vi.mock("./general/database-encryption-settings", () => ({
+  DatabaseEncryptionSettings: () => null,
+}));
+vi.mock("./general/auto-update-settings", () => ({ AutoUpdateSettings: () => null }));
 // The real usePlatform asks Tauri for platform info, which jsdom lacks.
 vi.mock("@/hooks/use-platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/use-platform")>()),
@@ -26,19 +49,24 @@ function renderAt(path: string, width: number) {
   window.innerWidth = width;
   mounts = 0;
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/settings" element={<SettingsLayout />}>
-          <Route index element={<CountingPage />} />
-          <Route path="connect" element={<CountingPage />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <StockPortfolioModeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/settings" element={<SettingsLayout />}>
+            <Route index element={<CountingPage />} />
+            <Route path="connect" element={<CountingPage />} />
+            <Route path="general" element={<GeneralSettingsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </StockPortfolioModeProvider>,
   );
 }
 
 beforeEach(() => {
   mocks.platform = { isTauri: true, isMobile: false };
+  mocks.stockPortfolio = false;
+  localStorage.removeItem("stock-portfolio.advanced-mode");
 });
 
 afterEach(() => {
@@ -92,4 +120,32 @@ describe("SettingsLayout", () => {
       expect(screen.queryByText(copy.nav.items.agent_access)).not.toBeInTheDocument();
     }
   });
+});
+
+it("restores the full settings through the fork's persistent advanced mode", () => {
+  mocks.stockPortfolio = true;
+  const { unmount } = renderAt("/settings/general", 1280);
+  const mode = () => screen.getByRole("switch", { name: forkCopy.settings.advancedMode });
+
+  expect(mode()).not.toBeChecked();
+  expect(screen.getByText(copy.nav.items.appearance)).toBeVisible();
+  expect(screen.getByText(copy.nav.items.accounts)).toBeVisible();
+  expect(screen.getByRole("link", { name: copy.nav.items.about })).toBeVisible();
+  expect(screen.queryByText(copy.nav.sections.connections)).not.toBeInTheDocument();
+  expect(screen.queryByTestId("return-method")).not.toBeInTheDocument();
+
+  fireEvent.click(mode());
+  expect(mode()).toBeChecked();
+  expect(screen.getByText(copy.nav.items.market_data)).toBeVisible();
+  expect(screen.getByText(copy.nav.items.addons)).toBeVisible();
+  expect(screen.getByTestId("return-method")).toBeVisible();
+
+  unmount();
+  renderAt("/settings/general", 1280);
+  expect(mode()).toBeChecked();
+
+  fireEvent.click(mode());
+  expect(mode()).not.toBeChecked();
+  expect(screen.queryByText(copy.nav.items.market_data)).not.toBeInTheDocument();
+  expect(screen.queryByTestId("return-method")).not.toBeInTheDocument();
 });

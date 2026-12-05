@@ -2,6 +2,7 @@ import { LiquidGlass } from "@/components/liquid-glass";
 import { ProfileAvatar } from "@/features/profiles/profile-avatar";
 import { useProfile } from "@/features/profiles/profile-context";
 import { MobileProfileMenu } from "@/features/profiles/mobile-profile-menu";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { SyncStatusIcon } from "@/features/wealthfolio-connect/components/sync-status-icon";
 import { useAggregatedSyncStatus } from "@/features/wealthfolio-connect/hooks";
 import { useHapticFeedback } from "@/hooks/use-haptic-feedback";
@@ -30,6 +31,7 @@ interface MobileNavBarProps {
 
 export function MobileNavBar({ navigation }: MobileNavBarProps) {
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -172,11 +174,15 @@ export function MobileNavBar({ navigation }: MobileNavBarProps) {
   const standardMenuItems: NavLink[] = [
     ...primaryItems.slice(visiblePrimaryCount),
     ...secondaryItems,
-    {
-      title: t("common:connect"),
-      href: "/connect",
-      icon: <SyncStatusIcon status={syncStatus} className="size-6" />,
-    },
+    ...(isBasicMode
+      ? []
+      : [
+          {
+            title: t("common:connect"),
+            href: "/connect",
+            icon: <SyncStatusIcon status={syncStatus} className="size-6" />,
+          },
+        ]),
   ];
   const moreItems = [...standardMenuItems, ...addonItems];
   const hasMenu = moreItems.length > 0;

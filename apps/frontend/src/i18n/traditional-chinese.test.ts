@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAMESPACES } from "./locales";
+import { SHARED_NAMESPACES } from "./locales";
 
 type Translation = string | { [key: string]: Translation };
 
@@ -119,10 +119,10 @@ const MAINLAND_REGISTER = [
 ];
 
 describe("Traditional Chinese translations", () => {
-  it("matches every English namespace, key, and interpolation", () => {
-    expect(Object.keys(traditionalChinese)).toHaveLength(NAMESPACES.length);
+  it("matches the shared English namespaces, keys, and interpolation", () => {
+    expect(Object.keys(traditionalChinese)).toHaveLength(SHARED_NAMESPACES.length);
 
-    for (const namespace of NAMESPACES) {
+    for (const namespace of SHARED_NAMESPACES) {
       const englishFile = flatten(english[`./locales/en/${namespace}.json`]);
       const traditionalChineseFile = flatten(
         traditionalChinese[`./locales/zh-Hant/${namespace}.json`],

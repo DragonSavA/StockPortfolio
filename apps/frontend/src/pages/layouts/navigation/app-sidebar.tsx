@@ -2,6 +2,9 @@ import { isWeb } from "@/adapters";
 import { isAppleDevice } from "@/lib/device-utils";
 import { useAuth } from "@/context/auth-context";
 import { ProfileMenu } from "@/features/profiles/profile-menu";
+import { stockPortfolioIcon, STOCK_PORTFOLIO_NAME } from "@/features/stock-portfolio/branding";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -28,6 +31,8 @@ const modKey = isAppleDevice() ? "⌘" : "Ctrl";
 
 export function AppSidebar({ navigation }: AppSidebarProps) {
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
+  const appName = isStockPortfolioBuild ? STOCK_PORTFOLIO_NAME : t("common:app_name");
   const [collapsed, setCollapsed] = useState(true);
   const { logout, requiresAuth } = useAuth();
   const addonMenuItems = navigation?.addonMenuItems ?? navigation?.addons ?? [];
@@ -59,7 +64,7 @@ export function AppSidebar({ navigation }: AppSidebarProps) {
                 >
                   <Link
                     to="/"
-                    aria-label={t("common:app_name")}
+                    aria-label={appName}
                     className="group/logo block shrink-0 [perspective:400px]"
                   >
                     {/* Collapsing flips the logo; hovering turns it a quarter clockwise, as on
@@ -67,12 +72,13 @@ export function AppSidebar({ navigation }: AppSidebarProps) {
                     <img
                       className={cn(
                         "h-10 w-10 rounded-full bg-transparent shadow-lg transition-transform duration-1000 ease-in-out motion-reduce:transition-none",
-                        collapsed
-                          ? "motion-safe:[transform:rotateY(180deg)] motion-safe:group-hover/logo:[transform:rotateY(180deg)_rotate(-90deg)]"
-                          : "motion-safe:[transform:rotateY(0deg)] motion-safe:group-hover/logo:[transform:rotateY(0deg)_rotate(90deg)]",
+                        !isStockPortfolioBuild &&
+                          (collapsed
+                            ? "motion-safe:[transform:rotateY(180deg)] motion-safe:group-hover/logo:[transform:rotateY(180deg)_rotate(-90deg)]"
+                            : "motion-safe:[transform:rotateY(0deg)] motion-safe:group-hover/logo:[transform:rotateY(0deg)_rotate(90deg)]"),
                       )}
                       aria-hidden="true"
-                      src="/logo.png"
+                      src={isStockPortfolioBuild ? stockPortfolioIcon : "/logo.png"}
                     />
                   </Link>
 
@@ -85,7 +91,7 @@ export function AppSidebar({ navigation }: AppSidebarProps) {
                       },
                     )}
                   >
-                    Wealthfolio
+                    {appName}
                   </span>
                 </div>
 
@@ -157,7 +163,7 @@ export function AppSidebar({ navigation }: AppSidebarProps) {
             </div>
 
             <div className="flex shrink-0 flex-col p-2">
-              <ConnectNavItem collapsed={collapsed} />
+              {!isBasicMode && <ConnectNavItem collapsed={collapsed} />}
               {navigation?.secondary?.map((item) => (
                 <NavItem key={item.title} item={item} collapsed={collapsed} />
               ))}

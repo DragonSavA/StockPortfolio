@@ -1,0 +1,18 @@
+{
+  "onboarding": {
+    "appearanceTitle": "Choose the appearance",
+    "preparationFailed": "Could not set up Stock Portfolio. Try again.",
+    "finishing": "Saving your first-run setup…",
+    "finishFailed": "The account was saved. Retry completing setup."
+  },
+  "settings": {
+    "advancedMode": "Advanced mode",
+    "advancedModeDescription": "Show all sections (some are available only in English)."
+  },
+  "about": {
+    "tagline": "Local portfolio tracking for Moscow Exchange stocks.",
+    "credit": "Developed by DragonSavA with Codex",
+    "repository": "Project on GitHub",
+    "upstream": "Based on Wealthfolio"
+  }
+}

@@ -152,6 +152,7 @@ type AccountFormOutput = z.output<typeof newAccountSchema>;
 
 interface AccountFormlProps {
   defaultValues?: AccountFormInput;
+  allowCancel?: boolean;
   /** A broker-synced account: its number comes from the broker and is only shown. */
   isSynced?: boolean;
   onSuccess?: () => void;
@@ -159,6 +160,7 @@ interface AccountFormlProps {
 
 export function AccountForm({
   defaultValues,
+  allowCancel = true,
   isSynced = false,
   onSuccess = () => undefined,
 }: AccountFormlProps) {
@@ -270,6 +272,7 @@ export function AccountForm({
   );
 
   function onSubmit(data: AccountFormOutput) {
+    if (createAccountMutation.isPending || updateAccountMutation.isPending) return;
     // Archiving asks first, as it does from the account menu
     const isArchiving = !!data.id && data.isArchived && !defaultValues?.isArchived;
     if (isArchiving) {
@@ -735,15 +738,23 @@ export function AccountForm({
           </div>
         </div>
         <DialogFooter className="gap-2">
-          <DialogClose
-            render={<Button data-testid="account-cancel-button" type="button" variant="outline" />}
-          >
-            {t("common:cancel")}
-          </DialogClose>
+          {allowCancel && (
+            <DialogClose
+              render={
+                <Button data-testid="account-cancel-button" type="button" variant="outline" />
+              }
+            >
+              {t("common:cancel")}
+            </DialogClose>
+          )}
           <Button
             data-testid="account-submit-button"
             type="submit"
-            disabled={needsSetup && !currentTrackingMode}
+            disabled={
+              (needsSetup && !currentTrackingMode) ||
+              createAccountMutation.isPending ||
+              updateAccountMutation.isPending
+            }
           >
             {defaultValues?.id ? (
               <Icons.Save className="h-4 w-4" />

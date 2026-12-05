@@ -19,6 +19,8 @@ import { useSettingsContext } from "@/lib/settings-provider";
 import { Account } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useNavigation } from "@/pages/layouts/navigation/app-navigation";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
+import { basicModeRedirect } from "@/features/stock-portfolio/navigation";
 import { resolveNavigationIcon } from "@/pages/layouts/navigation/navigation-icons";
 import { useNavigationMode } from "@/pages/layouts/navigation/navigation-mode-context";
 import {
@@ -80,6 +82,7 @@ export function AppLauncher() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const navigation = useNavigation();
+  const { isBasicMode } = useStockPortfolioMode();
   const { isEnabled: spendingEnabled } = useSpendingSettings();
   const { accounts, isLoading: isAccountsLoading } = useAccounts();
   const { holdings, isLoading: isHoldingsLoading } = useHoldings({ type: "all" });
@@ -376,7 +379,7 @@ export function AppLauncher() {
       },
       {
         title: t("common:component.manage_securities"),
-        href: "/settings/securities",
+        href: isBasicMode ? "/securities" : "/settings/securities",
         icon: <Icons.BadgeDollarSign className="size-6" />,
         keywords: ["securities", "assets", "stocks", "manage", "edit", "settings"],
         label: t("common:component.manage_securities"),
@@ -423,7 +426,12 @@ export function AppLauncher() {
       `${SPENDING_ENTRY_PATH}?type=DEPOSIT`,
       "/activities/add?tab=holdings",
     ];
-    const groupedQuickActions = quickActions.map((action): LauncherActionItem => {
+    const visibleQuickActions = isBasicMode
+      ? quickActions.filter(
+          (action) => !action.href.startsWith("/") || !basicModeRedirect(action.href.split("?")[0]),
+        )
+      : quickActions;
+    const groupedQuickActions = visibleQuickActions.map((action): LauncherActionItem => {
       const isAdd =
         action.href.startsWith("/activities/") || action.href.startsWith(SPENDING_ENTRY_PATH);
       return {
@@ -456,6 +464,7 @@ export function AppLauncher() {
     ];
   }, [
     spendingEnabled,
+    isBasicMode,
     isBalanceHidden,
     isLaunchBar,
     isMobileViewport,

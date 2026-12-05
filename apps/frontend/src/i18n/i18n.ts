@@ -1,18 +1,22 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import resourcesToBackend from "i18next-resources-to-backend";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 
 import { reactInterpolation } from "./interpolation";
 import { DEFAULT_LOCALE, DEFAULT_NAMESPACE, NAMESPACES, SUPPORTED_LOCALE_CODES } from "./locales";
 
 export const LANGUAGE_STORAGE_KEY = "wealthfolio-language";
 
+const catalogs = import.meta.glob("./locales/*/*.json", { import: "default" });
+const initialLocale = isStockPortfolioBuild ? "ru" : DEFAULT_LOCALE;
+
 function getCachedLanguage() {
   try {
     const language = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return SUPPORTED_LOCALE_CODES.find((supported) => supported === language) ?? DEFAULT_LOCALE;
+    return SUPPORTED_LOCALE_CODES.find((supported) => supported === language) ?? initialLocale;
   } catch {
-    return DEFAULT_LOCALE;
+    return initialLocale;
   }
 }
 
@@ -24,7 +28,8 @@ i18n
     // Lazy-load `locales/<lng>/<ns>.json` on demand so we don't bundle every
     // language into the initial payload.
     resourcesToBackend(
-      (language: string, namespace: string) => import(`./locales/${language}/${namespace}.json`),
+      (language: string, namespace: string) =>
+        catalogs[`./locales/${language}/${namespace}.json`]?.() ?? Promise.resolve({}),
     ),
   )
   .use(initReactI18next)

@@ -1,4 +1,5 @@
 import { getDynamicNavItems, subscribeToNavigationUpdates } from "@/addons/addons-runtime-context";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { Icons } from "@wealthfolio/ui/components/ui/icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -81,8 +82,9 @@ function buildStaticNavigation(t: TFunction): NavigationProps {
   };
 }
 
-export function useNavigation() {
+export function useNavigation(): NavigationProps {
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
   const staticNavigation = useMemo(() => buildStaticNavigation(t), [t]);
   const [dynamicItems, setDynamicItems] = useState<NavigationProps["addons"]>([]);
   const { hasConfiguredAddonPins, pinnedAddonIdSet, setAddonPinned, setPinnedAddonIds } =
@@ -130,6 +132,20 @@ export function useNavigation() {
     () => addons.filter((item) => !pinnedAddonIdSet.has(getAddonNavPinKey(item))),
     [addons, pinnedAddonIdSet],
   );
+
+  if (isBasicMode) {
+    return {
+      primary: [
+        ...primary.filter(({ href }) => href === "/holdings" || href === "/activities"),
+        {
+          icon: <Icons.BadgeDollarSign className="size-6" />,
+          title: t("settings:nav.items.securities"),
+          href: "/securities",
+        },
+      ],
+      secondary: staticNavigation.secondary,
+    };
+  }
   const navigation: NavigationProps = {
     primary,
     secondary: staticNavigation.secondary,

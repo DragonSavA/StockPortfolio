@@ -6,6 +6,8 @@ import { MobileLoadingIndicator } from "@/components/mobile-loading-indicator";
 import { UpdateDialog } from "@/components/update-dialog";
 import { PortfolioSyncProvider } from "@/context/portfolio-sync-context";
 import { useActiveAppSyncTrigger } from "@/features/devices-sync/hooks/use-active-app-sync-trigger";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
+import { basicModeRedirect } from "@/features/stock-portfolio/navigation";
 import { usePostLoginConnectSync } from "@/features/wealthfolio-connect/hooks";
 import { useIsMobileViewport, usePlatform } from "@/hooks/use-platform";
 import { useSettingsContext } from "@/lib/settings-provider";
@@ -40,6 +42,7 @@ const AppLayoutContent = () => {
   const { settings } = useSettingsContext();
   const location = useLocation();
   const navigation = useNavigation();
+  const { isBasicMode } = useStockPortfolioMode();
   const { platform, isMobile, isMacOS, isTauri, isAndroid } = usePlatform();
   const isMobileViewport = useIsMobileViewport();
   const isIPad =
@@ -74,7 +77,7 @@ const AppLayoutContent = () => {
   // add-on pages are destinations too, but replace one another as before.
   const tabsKey = [
     ...[...navigation.primary, ...(navigation.secondary ?? [])].map((item) => item.href),
-    "/connect",
+    ...(isBasicMode ? [] : ["/connect"]),
   ].join("\n");
   const addonsKey = (navigation.addons ?? []).map((item) => item.href).join("\n");
   const stackConfig = useMemo(() => {
@@ -82,10 +85,10 @@ const AppLayoutContent = () => {
     return {
       tabs: stackTabsFor(tabHrefs),
       topLevelPaths: ["/", ...tabHrefs, ...addonsKey.split("\n").filter(Boolean)],
-      homeTab: HOME_TAB,
+      homeTab: isBasicMode ? "/holdings" : HOME_TAB,
       outsidePrefixes: OUTSIDE_TAB_PREFIXES,
     };
-  }, [tabsKey, addonsKey]);
+  }, [tabsKey, addonsKey, isBasicMode]);
 
   const areGlobalEventsReady = useGlobalEventListener();
   useActiveAppSyncTrigger({ enabled: isTauri, requireWindowFocusForInterval: !isMobile });
@@ -94,6 +97,8 @@ const AppLayoutContent = () => {
   if (!settings?.onboardingCompleted && location.pathname !== "/onboarding") {
     return <Navigate to="/onboarding" />;
   }
+  const basicRedirect = isBasicMode ? basicModeRedirect(location.pathname) : undefined;
+  if (basicRedirect) return <Navigate to={basicRedirect} replace />;
 
   return (
     // Catches errors outside a page. Going home reloads at the root, away from a route that keeps failing.

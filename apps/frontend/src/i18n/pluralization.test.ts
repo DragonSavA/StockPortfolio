@@ -18,7 +18,7 @@ import ptCommon from "./locales/pt/common.json";
 import zhHantSettings from "./locales/zh-Hant/settings.json";
 import zhCommon from "./locales/zh/common.json";
 import zhHantCommon from "./locales/zh-Hant/common.json";
-import { NAMESPACES } from "./locales";
+import { NAMESPACES, SHARED_NAMESPACES } from "./locales";
 import i18next from "i18next";
 import { describe, expect, it } from "vitest";
 
@@ -278,14 +278,14 @@ describe("zh-Hant catalog contract", () => {
     const expectedEnglishFiles = NAMESPACES.map(
       (namespace) => `./locales/en/${namespace}.json`,
     ).sort();
-    const expectedZhHantFiles = NAMESPACES.map(
+    const expectedZhHantFiles = SHARED_NAMESPACES.map(
       (namespace) => `./locales/zh-Hant/${namespace}.json`,
     ).sort();
 
     expect(Object.keys(englishCatalogs).sort()).toEqual(expectedEnglishFiles);
     expect(Object.keys(zhHantCatalogs).sort()).toEqual(expectedZhHantFiles);
 
-    for (const namespace of NAMESPACES) {
+    for (const namespace of SHARED_NAMESPACES) {
       const english = flattenCatalog(englishCatalogs[`./locales/en/${namespace}.json`]);
       const zhHant = flattenCatalog(zhHantCatalogs[`./locales/zh-Hant/${namespace}.json`]);
 

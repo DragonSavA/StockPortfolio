@@ -2,6 +2,7 @@ import { SPENDING_ENTRY_PATH } from "./features/spending/lib/activity-entry";
 import SpendingActivityPage from "./features/spending/pages/spending-activity-page";
 import { memo, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 
 import {
   getDynamicRoutes,
@@ -101,6 +102,7 @@ export const AppScreenRoutes = memo(function AppScreenRoutes({ location }: AppSc
       <Route path="activities/transfers" element={<TransferReviewPage />} />
       <Route path="holdings" element={<HoldingsPage />} />
       <Route path="holdings/:assetId" element={<AssetProfilePage />} />
+      {isStockPortfolioBuild && <Route path="securities" element={<AssetsPage />} />}
       <Route path="import" element={<ActivityImportPage />} />
       <Route path="accounts/:id" element={<AccountPage />} />
       <Route path="income" element={<Navigate to="/insights?tab=income" replace />} />

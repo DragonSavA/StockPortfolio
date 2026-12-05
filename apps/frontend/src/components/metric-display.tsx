@@ -1,3 +1,4 @@
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { cn } from "@/lib/utils";
 import { GainAmount, GainPercent, useNumberFormatting } from "@wealthfolio/ui";
 import { Button } from "@wealthfolio/ui/components/ui/button";
@@ -59,6 +60,7 @@ export const MetricDisplay: React.FC<MetricDisplayProps> = ({
   tone = "gain",
 }) => {
   const formatting = useNumberFormatting();
+  const { isBasicMode } = useStockPortfolioMode();
   const { t } = useTranslation();
   const [mobilePopoverOpen, setMobilePopoverOpen] = useState(false);
 
@@ -153,16 +155,20 @@ export const MetricDisplay: React.FC<MetricDisplayProps> = ({
         <div>{displayValue}</div>
       )}
 
-      {value === undefined && emptyReason && (
-        <Link
-          to="/health"
-          title={emptyReason}
-          aria-label={t("common:component.open_health_center_for", { label })}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-2xs relative z-20 line-clamp-2 max-w-[11rem] rounded-sm text-center leading-tight underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-        >
-          {emptyReason}
-        </Link>
-      )}
+      {value === undefined &&
+        emptyReason &&
+        (isBasicMode ? (
+          <span className="text-muted-foreground text-2xs text-center">{emptyReason}</span>
+        ) : (
+          <Link
+            to="/health"
+            title={emptyReason}
+            aria-label={t("common:component.open_health_center_for", { label })}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-2xs relative z-20 line-clamp-2 max-w-[11rem] rounded-sm text-center leading-tight underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          >
+            {emptyReason}
+          </Link>
+        ))}
     </>
   );
 

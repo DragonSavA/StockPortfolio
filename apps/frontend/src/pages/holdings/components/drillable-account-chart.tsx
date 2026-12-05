@@ -1,3 +1,4 @@
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { getAccounts } from "@/adapters";
 import { AllocationBreadcrumb } from "@/components/allocation-breadcrumb";
 import { useAccountsSimplePerformance } from "@/hooks/use-accounts-simple-performance";
@@ -47,6 +48,7 @@ export function DrillableAccountChart({
   onAccountClick,
 }: DrillableAccountChartProps) {
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
   const unavailableHintId = useId();
   const { settings } = useSettingsContext();
   const baseCurrency = settings?.baseCurrency ?? "USD";
@@ -233,7 +235,7 @@ export function DrillableAccountChart({
             <EmptyHeader>
               <EmptyDescription className="flex items-center justify-center">
                 {t(isUnavailable ? "performance:not_available" : "holdings:no_account_data")}
-                {isUnavailable && (
+                {isUnavailable && !isBasicMode && (
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger

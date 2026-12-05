@@ -1,4 +1,5 @@
 import { isTauri } from "@/adapters";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { usePlatform } from "@/hooks/use-platform";
 import { isSubscriptionStatusActive } from "../lib/plan-capabilities";
 import { useWealthfolioConnect } from "../providers/wealthfolio-connect-provider";
@@ -8,6 +9,7 @@ import { useWealthfolioConnect } from "../providers/wealthfolio-connect-provider
  * the user is not syncing yet, and this is the desktop app or the web build.
  */
 export function useShowConnectAccountLink(): boolean {
+  const { isBasicMode } = useStockPortfolioMode();
   const { isMobile, loading: isPlatformLoading } = usePlatform();
   const {
     isEnabled,
@@ -19,7 +21,7 @@ export function useShowConnectAccountLink(): boolean {
     error,
   } = useWealthfolioConnect();
 
-  if (isPlatformLoading || (isTauri && isMobile)) return false;
+  if (isBasicMode || isPlatformLoading || (isTauri && isMobile)) return false;
 
   return (
     isEnabled &&

@@ -1,5 +1,6 @@
 import { StartupScreen } from "@/components/startup-screen";
 import { useProfile } from "@/features/profiles/profile-context";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { Button } from "@wealthfolio/ui";
 import { useTranslation } from "react-i18next";
 import { isTauri, logger } from "@/adapters";
@@ -170,7 +171,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setAccountsGrouped,
   };
   const formattingRegion = settings ? settings.formattingRegion : "system";
-  const uiLocale = settings ? settings.language : DEFAULT_LOCALE;
+  const savedLanguage = settings ? settings.language : DEFAULT_LOCALE;
+  const uiLocale = isStockPortfolioBuild && !settings?.onboardingCompleted ? "ru" : savedLanguage;
   const resolvedFormattingLocale = resolveFormattingLocale(formattingRegion);
   const formattingTimezone = settings?.timezone || undefined;
   const currencyFormattingRegions = settings?.currencyFormattingRegions;
@@ -318,7 +320,10 @@ const applySettingsToDocument = async (newSettings: Settings) => {
   const application = ++appearanceGeneration;
   // Apply the stored language. This is the single source of truth for the UI
   // language — on initial load and on every change (including device-synced ones).
-  const language = newSettings.language || DEFAULT_LOCALE;
+  const language =
+    isStockPortfolioBuild && !newSettings.onboardingCompleted
+      ? "ru"
+      : newSettings.language || DEFAULT_LOCALE;
   if (i18n.language !== language || !i18n.isInitialized) {
     await i18n.changeLanguage(language).catch(() => i18n.changeLanguage(DEFAULT_LOCALE));
   }

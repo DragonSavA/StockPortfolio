@@ -1,0 +1,18 @@
+{
+  "onboarding": {
+    "appearanceTitle": "Выберите оформление",
+    "preparationFailed": "Не удалось настроить Stock Portfolio. Попробуйте ещё раз.",
+    "finishing": "Завершаем настройку…",
+    "finishFailed": "Счёт сохранён. Повторите завершение настройки."
+  },
+  "settings": {
+    "advancedMode": "Продвинутый режим",
+    "advancedModeDescription": "Показать все разделы и настройки. Для части из них пока нет русского перевода."
+  },
+  "about": {
+    "tagline": "Локальный учёт портфеля акций Московской биржи.",
+    "credit": "Разработал DragonSavA с помощью Codex",
+    "repository": "Проект на GitHub",
+    "upstream": "На основе Wealthfolio"
+  }
+}

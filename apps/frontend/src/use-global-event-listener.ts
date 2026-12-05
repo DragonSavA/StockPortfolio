@@ -17,6 +17,7 @@ import {
   updatePortfolio,
 } from "@/adapters";
 import { usePortfolioSyncOptional } from "@/context/portfolio-sync-context";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useIsMobileViewport } from "@/hooks/use-platform";
 import { assetLogoRegistry } from "@/lib/asset-logo-registry";
 import { QueryKeys } from "@/lib/query-keys";
@@ -72,9 +73,11 @@ const useGlobalEventListener = () => {
   const isTauriEnv = isTauri;
   const isMobileViewport = useIsMobileViewport();
   const syncContext = usePortfolioSyncOptional();
+  const { isBasicMode } = useStockPortfolioMode();
 
   // Use refs to avoid stale closures in event handlers
   const isMobileViewportRef = useRef(isMobileViewport);
+  const isBasicModeRef = useRef(isBasicMode);
   const syncContextRef = useRef(syncContext);
   const queryClientRef = useRef(queryClient);
   const navigateRef = useRef(navigate);
@@ -83,6 +86,7 @@ const useGlobalEventListener = () => {
   // Keep refs up to date
   useEffect(() => {
     isMobileViewportRef.current = isMobileViewport;
+    isBasicModeRef.current = isBasicMode;
     syncContextRef.current = syncContext;
     queryClientRef.current = queryClient;
     navigateRef.current = navigate;
@@ -123,10 +127,12 @@ const useGlobalEventListener = () => {
         toast.error(translationRef.current("common:globalEvents.priceUpdateFailed", { count }), {
           id: TOAST_IDS.marketSyncError,
           duration: 10000,
-          action: {
-            label: translationRef.current("common:globalEvents.view"),
-            onClick: () => navigateRef.current("/health"),
-          },
+          action: isBasicModeRef.current
+            ? undefined
+            : {
+                label: translationRef.current("common:globalEvents.view"),
+                onClick: () => navigateRef.current("/health"),
+              },
         });
       }
 
@@ -137,10 +143,12 @@ const useGlobalEventListener = () => {
           id: "market-sync-skipped",
           description: reasons.slice(0, 2).join("; "),
           duration: 10000,
-          action: {
-            label: translationRef.current("common:globalEvents.view"),
-            onClick: () => navigateRef.current("/health"),
-          },
+          action: isBasicModeRef.current
+            ? undefined
+            : {
+                label: translationRef.current("common:globalEvents.view"),
+                onClick: () => navigateRef.current("/health"),
+              },
         });
       }
     };
@@ -205,12 +213,13 @@ const useGlobalEventListener = () => {
           description: invalidSnapshotDate
             ? translationRef.current("account:snapshot.invalid_date_update_desc")
             : translationRef.current("common:globalEvents.portfolioUpdateFailedDescription"),
-          action: invalidSnapshotDate
-            ? {
-                label: translationRef.current("account:snapshot.review_health"),
-                onClick: () => navigateRef.current("/health"),
-              }
-            : undefined,
+          action:
+            invalidSnapshotDate && !isBasicModeRef.current
+              ? {
+                  label: translationRef.current("account:snapshot.review_health"),
+                  onClick: () => navigateRef.current("/health"),
+                }
+              : undefined,
           style: invalidSnapshotDate
             ? {
                 display: "grid",

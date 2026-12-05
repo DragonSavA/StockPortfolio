@@ -14,6 +14,7 @@ export const SUPPORTED_LOCALES = [
   { code: "ja", label: "日本語" },
   { code: "ko", label: "한국어" },
   { code: "it", label: "Italiano" },
+  { code: "ru", label: "Русский" },
   { code: "ar", label: "العربية" },
 ] as const;
 
@@ -54,8 +55,8 @@ export function normalizeLocaleCode(language: string): string {
   return supported ?? parts[0];
 }
 
-// Translation namespaces (one JSON file per namespace per locale).
-export const NAMESPACES = [
+// Shared Wealthfolio catalogs. Fork strings have their own namespace and English fallback.
+export const SHARED_NAMESPACES = [
   "common",
   "taxonomies",
   "dashboard",
@@ -78,5 +79,7 @@ export const NAMESPACES = [
   "sync",
   "connect",
 ] as const;
+
+export const NAMESPACES = [...SHARED_NAMESPACES, "stock-portfolio"] as const;
 
 export const DEFAULT_NAMESPACE = "common";

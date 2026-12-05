@@ -1,3 +1,4 @@
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -36,6 +37,7 @@ const NO_QUOTES: Record<string, LatestQuoteSnapshot> = {};
 
 export default function AssetsPage() {
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
   const { assets, isLoading } = useAssets();
   const { createAssetMutation, deleteAssetMutation } = useAssetManagement();
   const refetchQuotesMutation = useSyncMarketDataMutation(true);
@@ -89,6 +91,7 @@ export default function AssetsPage() {
       <SettingsHeader
         heading={t("settings:nav.items.securities")}
         text={t("asset:securities.subtitle")}
+        showBackOnMobile={!isBasicMode}
         actionsInline
       >
         <>

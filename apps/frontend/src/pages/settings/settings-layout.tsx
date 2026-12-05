@@ -1,4 +1,6 @@
 import { Icons } from "@wealthfolio/ui/components/ui/icons";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
+import { basicSettingsPages } from "@/features/stock-portfolio/navigation";
 import { Separator } from "@wealthfolio/ui/components/ui/separator";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,10 +15,11 @@ export default function SettingsLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isTauri, isMobile } = usePlatform();
+  const { isBasicMode } = useStockPortfolioMode();
   // The embedded MCP server only ships in the desktop build & web server, not on iOS/Android app.
   const hasMcpServer = !(isTauri && isMobile);
 
-  const sections = useMemo(
+  const allSections = useMemo(
     () => [
       {
         title: t("settings:nav.sections.preferences"),
@@ -145,6 +148,14 @@ export default function SettingsLayout() {
     ],
     [t, hasMcpServer],
   );
+  const sections = isBasicMode
+    ? allSections
+        .map((section) => ({
+          ...section,
+          items: section.items.filter((item) => basicSettingsPages.includes(item.href)),
+        }))
+        .filter((section) => section.items.length > 0)
+    : allSections;
 
   // Check if we're on the main settings page (mobile) or a specific setting page
   const isMainSettingsPage =

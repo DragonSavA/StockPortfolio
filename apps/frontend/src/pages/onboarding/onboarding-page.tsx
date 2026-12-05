@@ -2,6 +2,7 @@ import { buttonVariants } from "@wealthfolio/ui";
 import { ExternalLink } from "@/components/external-link";
 import { StartupError } from "@/components/startup-error";
 import { StartupScreen } from "@/components/startup-screen";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { usePlatform } from "@/hooks/use-platform";
 import { useSettings } from "@/hooks/use-settings";
 import { useConnectUrl } from "@/features/wealthfolio-connect/hooks/use-connect-url";
@@ -17,6 +18,7 @@ import { OnboardingAppearance, OnboardingAppearanceHandle } from "./onboarding-a
 import { OnboardingConnect } from "./onboarding-connect";
 import { OnboardingStep1 } from "./onboarding-step1";
 import { OnboardingStep2, OnboardingStep2Handle } from "./onboarding-step2";
+import { StockPortfolioOnboarding } from "./stock-portfolio-onboarding";
 
 const DESKTOP_MAX_STEPS = 4;
 const MOBILE_MAX_STEPS = 3;
@@ -213,4 +215,6 @@ const OnboardingPage = () => {
   );
 };
 
-export default OnboardingPage;
+export default function Onboarding() {
+  return isStockPortfolioBuild ? <StockPortfolioOnboarding /> : <OnboardingPage />;
+}

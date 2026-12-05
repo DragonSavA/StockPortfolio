@@ -1,6 +1,7 @@
 import { ActivitySplitReviewProvider } from "@/features/spending/components/activity-split-review-provider";
 import { ProfileShell } from "@/features/profiles/profile-shell";
 import { NativeDatabaseGate } from "@/features/database-recovery/native-database-gate";
+import { StockPortfolioModeProvider } from "@/features/stock-portfolio/mode";
 import { isWeb } from "@/adapters";
 import { AddonRuntimeLoader } from "@/addons/addon-runtime-loader";
 import { setAddonQueryClient } from "@/addons/addons-runtime-context";
@@ -52,7 +53,9 @@ function App() {
             <ActivitySplitReviewProvider>
               <EventDialogProvider>
                 <AssetLogoRegistrySync />
-                <AppRoutes />
+                <StockPortfolioModeProvider>
+                  <AppRoutes />
+                </StockPortfolioModeProvider>
               </EventDialogProvider>
             </ActivitySplitReviewProvider>
           </TooltipProvider>

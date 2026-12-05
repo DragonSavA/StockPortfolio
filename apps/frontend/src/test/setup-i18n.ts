@@ -21,6 +21,7 @@ import enOnboarding from "@/i18n/locales/en/onboarding.json";
 import enPerformance from "@/i18n/locales/en/performance.json";
 import enSettings from "@/i18n/locales/en/settings.json";
 import enSpending from "@/i18n/locales/en/spending.json";
+import enStockPortfolio from "@/i18n/locales/en/stock-portfolio.json";
 import enSync from "@/i18n/locales/en/sync.json";
 import enTaxonomies from "@/i18n/locales/en/taxonomies.json";
 import enUi from "@/i18n/locales/en/ui.json";
@@ -54,6 +55,7 @@ if (!i18n.isInitialized) {
       "health",
       "sync",
       "connect",
+      "stock-portfolio",
     ],
     defaultNS: "common",
     resources: {
@@ -79,6 +81,7 @@ if (!i18n.isInitialized) {
         health: enHealth,
         sync: enSync,
         connect: enConnect,
+        "stock-portfolio": enStockPortfolio,
       },
     },
     interpolation: reactInterpolation(i18n),

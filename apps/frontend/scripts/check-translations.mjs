@@ -29,7 +29,10 @@ for (const language of readdirSync(root).filter((l) => l !== "en")) {
   const errors = [];
   const files = readdirSync(path.join(root, language)).filter((f) => f.endsWith(".json"));
   for (const file of namespaces) {
+    const forkCatalog = file === "stock-portfolio.json";
+    const partial = language === "ru" && !forkCatalog;
     if (!files.includes(file)) {
+      if (partial || (forkCatalog && language !== "ru")) continue;
       errors.push(`${file}: missing namespace`);
       continue;
     }
@@ -62,8 +65,9 @@ for (const language of readdirSync(root).filter((l) => l !== "en")) {
       } else expected.set(key, value);
     }
     for (const [key, value] of expected) {
-      if (!(key in target)) errors.push(`${file}:${key}: missing`);
-      else if (
+      if (!(key in target)) {
+        if (!partial) errors.push(`${file}:${key}: missing`);
+      } else if (
         typeof value !== typeof target[key] ||
         Array.isArray(value) !== Array.isArray(target[key])
       )

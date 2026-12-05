@@ -16,6 +16,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { SwipablePage, SwipablePageView } from "@/components/page";
 import { AccountScopeSelector } from "@/components/account-filter-selector";
 import { ActionPalette, type ActionPaletteGroup } from "@/components/action-palette";
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useAccountScopeStore } from "@/lib/account-scope-store";
 import { useHoldingsWithClosedProbe } from "@/hooks/use-holdings";
@@ -89,6 +90,7 @@ export const HoldingsPage = () => {
   );
 
   const accountFilter = useAccountScopeStore((state) => state.scope);
+  const { isBasicMode } = useStockPortfolioMode();
   const setAccountScope = useAccountScopeStore((state) => state.setScope);
   const { accounts, isLoading: isAccountsLoading } = useAccounts({
     accountPurpose: AccountPurpose.HOLDINGS,
@@ -426,22 +428,26 @@ export const HoldingsPage = () => {
     () => [
       {
         items: [
-          {
-            icon: Icons.Wallet,
-            label: t("holdings:add_asset"),
-            onClick: () => {
-              setModalDefaultKind(undefined);
-              setIsAlternativeAssetModalOpen(true);
-            },
-          },
-          {
-            icon: Icons.CreditCard,
-            label: t("holdings:add_liability"),
-            onClick: () => {
-              setModalDefaultKind(AlternativeAssetKind.LIABILITY);
-              setIsAlternativeAssetModalOpen(true);
-            },
-          },
+          ...(isBasicMode
+            ? []
+            : [
+                {
+                  icon: Icons.Wallet,
+                  label: t("holdings:add_asset"),
+                  onClick: () => {
+                    setModalDefaultKind(undefined);
+                    setIsAlternativeAssetModalOpen(true);
+                  },
+                },
+                {
+                  icon: Icons.CreditCard,
+                  label: t("holdings:add_liability"),
+                  onClick: () => {
+                    setModalDefaultKind(AlternativeAssetKind.LIABILITY);
+                    setIsAlternativeAssetModalOpen(true);
+                  },
+                },
+              ]),
           {
             icon: Icons.Plus,
             label: t("holdings:add_activity"),
@@ -455,7 +461,7 @@ export const HoldingsPage = () => {
         ],
       },
     ],
-    [navigate, updatePortfolioMutation, t],
+    [isBasicMode, navigate, updatePortfolioMutation, t],
   );
 
   // Investments content
@@ -752,7 +758,7 @@ export const HoldingsPage = () => {
         isError={isError}
         incompleteAccounts={incompleteAccounts}
       />
-      <SwipablePage views={views} defaultView="investments" />
+      <SwipablePage views={isBasicMode ? views.slice(0, 1) : views} defaultView="investments" />
 
       {/* Alternative Asset Quick Add Modal */}
       <AlternativeAssetQuickAddModal
