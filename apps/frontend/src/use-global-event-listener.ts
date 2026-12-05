@@ -20,6 +20,7 @@ import { usePortfolioSyncOptional } from "@/context/portfolio-sync-context";
 import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useIsMobileViewport } from "@/hooks/use-platform";
 import { assetLogoRegistry } from "@/lib/asset-logo-registry";
+import { backendErrorText } from "@/lib/backend-error";
 import { QueryKeys } from "@/lib/query-keys";
 import {
   invalidateAfterAssetClassificationsChanged,
@@ -112,6 +113,8 @@ const useGlobalEventListener = () => {
     };
 
     const handleMarketSyncComplete = (event: { payload: MarketSyncCompletePayload | null }) => {
+      queryClientRef.current.invalidateQueries({ queryKey: [QueryKeys.LATEST_QUOTES] });
+      queryClientRef.current.invalidateQueries({ queryKey: [QueryKeys.QUOTE_HISTORY] });
       const failed_syncs = getSyncFailures(event.payload);
       const skipped_reasons = getSyncSkips(event.payload);
 
@@ -163,7 +166,7 @@ const useGlobalEventListener = () => {
       toast.error(translationRef.current("common:globalEvents.marketSyncFailed"), {
         id: TOAST_IDS.marketSyncError,
         description: translationRef.current("common:globalEvents.errorTryAgainLater", {
-          error: errorMsg.replace(/[.\s]+$/u, ""),
+          error: backendErrorText(errorMsg, translationRef.current).replace(/[.\s]+$/u, ""),
         }),
         duration: 10000,
       });

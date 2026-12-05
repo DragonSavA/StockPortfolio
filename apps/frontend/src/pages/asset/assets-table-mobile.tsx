@@ -68,7 +68,7 @@ export function AssetsTableMobile({
   const [selectedDataSources, setSelectedDataSources] = useState<string[]>([]);
   const [selectedAssetKinds, setSelectedAssetKinds] = useState<string[]>([]);
   const [selectedPriceStatus, setSelectedPriceStatus] = useState<string[]>([]);
-  const [selectedStatus, setSelectedStatus] = useState<string[]>(["true"]);
+  const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
 
   // Get unique quote modes

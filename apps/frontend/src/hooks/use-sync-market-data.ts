@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { syncMarketData } from "@/adapters";
+import { backendErrorText } from "@/lib/backend-error";
 import { useToast } from "@wealthfolio/ui/components/ui/use-toast";
 import { invalidatePerformanceCaches } from "@/lib/performance-cache";
 import { QueryKeys } from "@/lib/query-keys";
@@ -24,7 +25,7 @@ export function useSyncMarketDataMutation(refetchAll = false, refetchRecentDays?
     onError: (error: Error) => {
       toast({
         title: i18n.t("common:notifications.failed_to_sync_market_data"),
-        description: error.message,
+        description: backendErrorText(error, i18n.t),
         variant: "destructive",
       });
     },

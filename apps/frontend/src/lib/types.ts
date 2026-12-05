@@ -693,6 +693,8 @@ export interface SymbolSearchResult {
   isExisting?: boolean;
   /** The existing asset ID if found (e.g., "SEC:AAPL:XNAS") */
   existingAssetId?: string;
+  /** The result identifies the requested listing exactly. */
+  exactMatch?: boolean;
 }
 
 export interface ResolvedQuote {

@@ -16,6 +16,7 @@ import {
   updateActivity,
 } from "@/adapters";
 import { buildAssetResolutionInput, normalizeOptionalString } from "@/lib/asset-resolution-input";
+import { backendErrorText } from "@/lib/backend-error";
 import { generateId } from "@/lib/id";
 import {
   ActivityBulkMutationRequest,
@@ -114,7 +115,7 @@ export function useActivityMutations(
       if (isActivityEditCancelled(error)) return;
       logger.error(`Error ${action} activity: ${String(error)}`);
       toast.error(i18n.t(`common:notifications.activity_failed_${action}`), {
-        description: String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });
@@ -326,7 +327,7 @@ export function useActivityMutations(
       if (isActivityEditCancelled(error)) return;
       logger.error(`Error linking transfers: ${String(error)}`);
       toast.error(i18n.t("common:notifications.failed_to_link_transfers"), {
-        description: String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });
@@ -341,7 +342,7 @@ export function useActivityMutations(
     onError: (error: unknown) => {
       logger.error(`Error converting to a transfer: ${String(error)}`);
       toast.error(i18n.t("activity:transfer_match.convert_error"), {
-        description: error instanceof Error ? error.message : String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });
@@ -359,7 +360,7 @@ export function useActivityMutations(
       if (isActivityEditCancelled(error)) return;
       logger.error(`Error unlinking transfers: ${String(error)}`);
       toast.error(i18n.t("common:notifications.failed_to_unlink_transfers"), {
-        description: String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });
@@ -463,7 +464,9 @@ export function useActivityMutations(
 
       // Show errors from partial failures
       if (result.errors?.length > 0) {
-        const messages = result.errors.map((e) => e.message).join("; ");
+        const messages = [
+          ...new Set(result.errors.map((error) => backendErrorText(error, i18n.t))),
+        ].join(" ");
         toast.error(i18n.t("common:notifications.some_activities_failed_to_save"), {
           description: messages,
         });
@@ -479,7 +482,7 @@ export function useActivityMutations(
       if (isActivityEditCancelled(error)) return;
       logger.error(`Error saving activities: ${String(error)}`);
       toast.error(i18n.t("ai:recordActivities.failedSave"), {
-        description: String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });
@@ -498,7 +501,7 @@ export function useActivityMutations(
       if (isActivityEditCancelled(error)) return;
       logger.error(`Error saving internal transfer pair: ${String(error)}`);
       toast.error(i18n.t("common:notifications.failed_to_save_transfer"), {
-        description: String(error),
+        description: backendErrorText(error, i18n.t),
       });
     },
   });

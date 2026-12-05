@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import type { LatestQuoteSnapshot } from "@/lib/types";
 import type { ParsedAsset } from "./asset-utils";
 import { AssetsTable } from "./assets-table";
+import { AssetsTableMobile } from "./assets-table-mobile";
 
 vi.mock("@/lib/settings-provider", () => ({
   useSettingsContext: () => ({ settings: { baseCurrency: "USD" } }),
@@ -129,3 +130,53 @@ it.each([
     expect(trigger).toHaveFocus();
   },
 );
+
+it.each([
+  ["desktop", AssetsTable],
+  ["compact", AssetsTableMobile],
+] as const)("shows a watchlist security without a position on %s", (_, Table) => {
+  const props = {
+    heldAssetIds: new Set<string>(),
+    latestQuotes: {},
+    onEdit: vi.fn(),
+    onDelete: vi.fn(),
+    onUpdateQuotes: vi.fn(),
+    onRefetchQuotes: vi.fn(),
+  };
+  const page = (assets: ParsedAsset[]) => (
+    <TooltipProvider>
+      <Table assets={assets} {...props} />
+    </TooltipProvider>
+  );
+
+  const { rerender } = render(page([]));
+  rerender(page([security("new-sber", "SBER")]));
+  expect(screen.getAllByText("SBER")[0]).toBeVisible();
+});
+
+it("continues to honor a holding filter set by the user", async () => {
+  const filterKey = "profile:profile-a:securities-table-v5:column-filters";
+  localStorage.setItem(filterKey, JSON.stringify([{ id: "holdingStatus", value: ["true"] }]));
+  try {
+    render(
+      <TooltipProvider>
+        <AssetsTable
+          assets={[security("watch", "SBER"), security("held", "LKOH")]}
+          heldAssetIds={new Set(["held"])}
+          latestQuotes={{}}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onUpdateQuotes={vi.fn()}
+          onRefetchQuotes={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    expect(screen.getAllByText("LKOH")[0]).toBeVisible();
+    expect(screen.queryByText("SBER")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getAllByText("SBER")[0]).toBeVisible();
+  } finally {
+    localStorage.removeItem(filterKey);
+  }
+});

@@ -17,7 +17,7 @@ use wealthfolio_core::health::HealthServiceTrait;
 use super::planner::plan_broker_sync;
 use super::planner::{
     plan_asset_classification_change, plan_asset_enrichment, plan_categorization_job,
-    plan_portfolio_job,
+    plan_portfolio_job, plan_stock_portfolio_job,
 };
 #[cfg(feature = "connect-sync")]
 use crate::commands::brokers_sync::perform_broker_sync;
@@ -206,9 +206,17 @@ async fn process_event_batch(
         );
     }
 
-    // 2. Plan and run portfolio job directly (not via event emission)
-    // This ensures the is_processing guard properly tracks completion
-    if let Some(payload) = plan_portfolio_job(events) {
+    let portfolio_job = if cfg!(target_os = "windows") {
+        let asset_service = context.asset_service();
+        plan_stock_portfolio_job(events, &enrichment_asset_ids, |id| {
+            asset_service.get_asset_by_id(id).ok()
+        })
+    } else {
+        plan_portfolio_job(events)
+    };
+
+    // Run the job directly so the batch remains active until it finishes.
+    if let Some(payload) = portfolio_job {
         let prices_changed = events
             .iter()
             .any(|event| matches!(event, DomainEvent::PriceHistoryChanged));

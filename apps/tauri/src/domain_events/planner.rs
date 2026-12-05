@@ -6,7 +6,9 @@
 use std::collections::HashSet;
 
 use wealthfolio_core::accounts::TrackingMode;
+use wealthfolio_core::assets::Asset;
 use wealthfolio_core::events::DomainEvent;
+use wealthfolio_core::quotes::MarketSyncMode;
 
 use crate::events::PortfolioRequestPayload;
 
@@ -174,6 +176,40 @@ pub fn plan_portfolio_job(events: &[DomainEvent]) -> Option<PortfolioRequestPayl
     Some(builder.market_sync_mode(sync_mode).build())
 }
 
+/// The Windows fork also prices newly created MOEX securities without a trade.
+pub(super) fn plan_stock_portfolio_job(
+    events: &[DomainEvent],
+    created_asset_ids: &[String],
+    find_asset: impl Fn(&str) -> Option<Asset>,
+) -> Option<PortfolioRequestPayload> {
+    let mut job = plan_portfolio_job(events);
+    // A trade already requests quotes for the assets created in its batch.
+    if job
+        .as_ref()
+        .is_some_and(|job| job.market_sync_mode.requires_sync())
+    {
+        return job;
+    }
+
+    let asset_ids: Vec<_> = created_asset_ids
+        .iter()
+        .filter_map(|id| {
+            let asset = find_asset(id)?;
+            (asset.is_active
+                && asset.needs_pricing()
+                && asset.instrument_exchange_mic.as_deref() == Some("MISX"))
+            .then(|| id.clone())
+        })
+        .collect();
+    if !asset_ids.is_empty() {
+        job.get_or_insert_with(PortfolioRequestPayload::default)
+            .market_sync_mode = MarketSyncMode::Incremental {
+            asset_ids: Some(asset_ids),
+        };
+    }
+    job
+}
+
 /// Plans broker sync for eligible tracking mode changes.
 ///
 /// Returns account IDs that need broker sync when:
@@ -265,7 +301,70 @@ pub fn plan_categorization_job(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wealthfolio_core::assets::QuoteMode;
     use wealthfolio_core::events::CurrencyChange;
+
+    #[test]
+    fn stock_portfolio_syncs_new_market_moex_securities_without_a_trade() {
+        let ids = ["moex", "manual", "inactive", "other-exchange", "missing"].map(str::to_string);
+        let events = [DomainEvent::assets_created(ids.to_vec())];
+        let plan = plan_stock_portfolio_job(&events, &ids, |id| {
+            if id == "missing" {
+                return None;
+            }
+            Some(Asset {
+                is_active: id != "inactive",
+                quote_mode: if id == "manual" {
+                    QuoteMode::Manual
+                } else {
+                    QuoteMode::Market
+                },
+                instrument_exchange_mic: Some(
+                    if id == "other-exchange" {
+                        "XNAS"
+                    } else {
+                        "MISX"
+                    }
+                    .to_string(),
+                ),
+                ..Asset::default()
+            })
+        })
+        .unwrap();
+
+        assert_eq!(
+            plan.market_sync_mode,
+            MarketSyncMode::Incremental {
+                asset_ids: Some(vec!["moex".to_string()])
+            }
+        );
+    }
+
+    #[test]
+    fn stock_portfolio_reuses_the_trade_sync() {
+        let ids = vec!["moex".to_string()];
+        let events = [
+            DomainEvent::assets_created(ids.clone()),
+            DomainEvent::ActivitiesChanged {
+                account_ids: vec!["account".to_string()],
+                asset_ids: ids.clone(),
+                currencies: vec!["RUB".to_string()],
+                earliest_activity_at_utc: None,
+            },
+        ];
+        let plan = plan_stock_portfolio_job(&events, &ids, |_| {
+            panic!("the existing trade job should cover the created asset")
+        })
+        .unwrap();
+
+        assert_eq!(
+            plan.market_sync_mode,
+            MarketSyncMode::Incremental {
+                asset_ids: Some(ids)
+            }
+        );
+        assert_eq!(plan.account_ids, Some(vec!["account".to_string()]));
+    }
 
     #[test]
     fn test_plan_portfolio_job_empty_events() {

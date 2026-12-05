@@ -1,4 +1,5 @@
 import { searchTicker } from "@/adapters";
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { getExchangeDisplayName } from "@/lib/constants";
 import { useSettingsContext } from "@/lib/settings-provider";
 import { SymbolSearchResult } from "@/lib/types";
@@ -102,8 +103,9 @@ export const SymbolSelectorMobile = forwardRef<HTMLButtonElement, SymbolSelector
       enabled: searchQuery?.length > 1,
     });
 
-    // Sort search results by score if available
-    const sortedSearchResults = searchResults?.sort((a, b) => b.score - a.score) ?? [];
+    const sortedSearchResults = isStockPortfolioBuild
+      ? (searchResults ?? [])
+      : (searchResults?.slice().sort((a, b) => b.score - a.score) ?? []);
 
     const handleSymbolSelect = (ticker: SymbolSearchResult) => {
       onSelect(ticker.symbol, ticker);

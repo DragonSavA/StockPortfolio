@@ -210,7 +210,12 @@
       "updatingFailed": "Не удалось сохранить счёт.",
       "deletingFailed": "Не удалось удалить счёт."
     },
-    "providerUpdateFailed": "Не удалось настроить провайдера {{provider}}"
+    "providerUpdateFailed": "Не удалось настроить провайдера {{provider}}",
+    "exchange": {
+      "addingFailed": "Не удалось добавить курс. {{error}}",
+      "deletingFailed": "Не удалось удалить курс. {{error}}",
+      "updatingFailed": "Не удалось обновить курс. {{error}}"
+    }
   },
   "currencyFormats": {
     "title": "Форматы отдельных валют",
@@ -227,5 +232,11 @@
   "settings_updated_title": "Настройки сохранены",
   "settings_updated_description": "Изменения вступили в силу.",
   "settings_update_error_title": "Не удалось сохранить настройки",
-  "settings_update_error_description": "Повторите попытку."
+  "settings_update_error_description": "Повторите попытку.",
+  "auto_update_error_description": "Не удалось сохранить настройки автообновления. Повторите попытку.",
+  "database_encryption_error_title": "Не удалось изменить шифрование базы данных",
+  "fx_cannot_edit_desc": "Редактировать можно курсы, добавленные вручную.",
+  "fx_cannot_edit_title": "Этот курс недоступен для редактирования",
+  "fx_invalid_desc": "Введите положительное число.",
+  "fx_invalid_title": "Некорректный курс"
 }

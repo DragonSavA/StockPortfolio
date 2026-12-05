@@ -83,6 +83,19 @@ describe("day-advance recovery through the existing portfolio job", () => {
     mocks.updatePortfolio.mockResolvedValue(undefined);
   });
 
+  it("refreshes the saved prices as soon as the market sync finishes", async () => {
+    const { client } = await setup();
+    const latestQuotes = [QueryKeys.LATEST_QUOTES, "moex"];
+    const quoteHistory = [QueryKeys.QUOTE_HISTORY, "moex"];
+    client.setQueryData(latestQuotes, {});
+    client.setQueryData(quoteHistory, []);
+
+    fire("listenMarketSyncComplete");
+
+    expect(client.getQueryState(latestQuotes)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(quoteHistory)?.isInvalidated).toBe(true);
+  });
+
   it("requests one update across holdings and asset reads, then can advance another day", async () => {
     const { client } = await setup();
     act(() => {

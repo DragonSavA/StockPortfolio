@@ -431,21 +431,21 @@ fn asset_type_for(iss_type: &str) -> &'static str {
 }
 
 fn search_results_from_table(securities: &IssTable, query: &str) -> Vec<SearchResult> {
+    let query = query.trim();
     securities
         .rows()
-        .filter(|row| {
-            row.int("is_traded") == Some(1)
-                || row
-                    .text("secid")
-                    .is_some_and(|secid| secid.eq_ignore_ascii_case(query.trim()))
+        .filter_map(|row| {
+            let secid = row.text("secid")?;
+            let exact = secid.eq_ignore_ascii_case(query)
                 || row
                     .text("isin")
-                    .is_some_and(|isin| isin.eq_ignore_ascii_case(query.trim()))
-        })
-        .filter_map(|row| {
+                    .is_some_and(|isin| isin.eq_ignore_ascii_case(query));
+            if row.int("is_traded") != Some(1) && !exact {
+                return None;
+            }
+
             let board = row.text("primary_boardid")?;
             let currency = main_board_currency(board)?;
-            let secid = row.text("secid")?;
             let name = row
                 .text("name")
                 .or_else(|| row.text("shortname"))
@@ -456,7 +456,8 @@ fn search_results_from_table(securities: &IssTable, query: &str) -> Vec<SearchRe
                     .with_exchange_mic(MIC)
                     .with_exchange_name("Moscow Exchange")
                     .with_currency(currency)
-                    .with_data_source(PROVIDER_ID),
+                    .with_data_source(PROVIDER_ID)
+                    .with_score(if exact { 1.0 } else { 0.0 }),
             )
         })
         .collect()
@@ -1129,6 +1130,8 @@ mod tests {
         assert_eq!(results[0].data_source.as_deref(), Some("MOEX"));
         assert_eq!(results[0].currency.as_deref(), Some("RUB"));
         assert_eq!(results[1].asset_type, "ETF");
+        assert_eq!(results[0].score, Some(1.0));
+        assert_eq!(results[1].score, Some(0.0));
     }
 
     #[test]
@@ -1185,6 +1188,7 @@ mod tests {
             let results = search_results_from_table(&response["securities"], query);
             assert_eq!(results.len(), 1);
             assert_eq!(results[0].symbol, "MAIL");
+            assert_eq!(results[0].score, Some(1.0));
             assert_eq!(results[0].exchange_mic.as_deref(), Some("MISX"));
             assert_eq!(results[0].data_source.as_deref(), Some("MOEX"));
         }

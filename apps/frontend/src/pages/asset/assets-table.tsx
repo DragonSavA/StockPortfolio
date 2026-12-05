@@ -509,7 +509,6 @@ export function AssetsTable({
           quoteMode: false,
           kind: false,
         }}
-        defaultColumnFilters={[{ id: "holdingStatus", value: ["true"] }]}
         defaultSorting={[{ id: "symbol", desc: false }]}
         storageKey={profilePreferenceKey("securities-table-v5")}
         fallbackStorageKey={usesLegacyPreferences() ? "securities-table-v5" : undefined}

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { logger, createAsset, deleteAsset, updateAssetProfile } from "@/adapters";
 import { toast } from "@wealthfolio/ui/components/ui/use-toast";
 import { QueryKeys } from "@/lib/query-keys";
+import { backendError } from "@/lib/backend-error";
 import { NewAsset, UpdateAssetProfile } from "@/lib/types";
 
 interface UpdateAssetArgs {
@@ -38,9 +39,8 @@ export const useAssetManagement = () => {
       toast({
         title: i18n.t("common:notifications.creation_failed"),
         description:
-          error instanceof Error
-            ? error.message
-            : i18n.t("common:notifications.security_create_error_description"),
+          backendError(error)?.message ??
+          i18n.t("common:notifications.security_create_error_description"),
         variant: "destructive",
       });
     },
@@ -93,7 +93,8 @@ export const useAssetManagement = () => {
         title: i18n.t("common:notifications.unable_to_delete_security"),
         description: isActivitiesError
           ? i18n.t("common:notifications.security_has_activities")
-          : errorMessage || i18n.t("common:notifications.security_delete_error_description"),
+          : (backendError(error)?.message ??
+            i18n.t("common:notifications.security_delete_error_description")),
         variant: "destructive",
       });
     },

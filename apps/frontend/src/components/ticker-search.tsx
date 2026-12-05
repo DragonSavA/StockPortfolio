@@ -434,7 +434,7 @@ const TickerSearchInput = forwardRef<HTMLButtonElement, SearchProps>(
       gcTime: 300000, // Keep in cache for 5 minutes (formerly cacheTime)
     });
 
-    // Results are already sorted by backend (existing assets first, then by score)
+    // Use the adapter order so the same matches lead in every security picker.
     const sortedTickers = data;
 
     const clearSelection = useCallback(() => {

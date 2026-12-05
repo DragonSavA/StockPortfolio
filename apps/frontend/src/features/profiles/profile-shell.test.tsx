@@ -5,6 +5,9 @@ import { profileChangesChannel } from "./api";
 import { ProfileShell } from "./profile-shell";
 import { ProfileMenu } from "./profile-menu";
 import { MobileProfileMenu } from "./mobile-profile-menu";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import ruCommon from "@/i18n/locales/ru/common.json";
 const mocks = vi.hoisted(() => ({
   isWeb: true,
   changed: () => {},
@@ -132,6 +135,35 @@ it.each([true, false])(
     expect(screen.queryByLabelText("Current password or recovery code")).not.toBeInTheDocument();
   },
 );
+it("opens the profile editor in Russian with the avatar choices", async () => {
+  const i18n = createInstance();
+  await i18n.init({
+    lng: "ru",
+    fallbackLng: false,
+    defaultNS: "common",
+    resources: { ru: { common: ruCommon } },
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileShell>
+          <ProfileMenu collapsed />
+        </ProfileShell>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Меню профиля «Personal»" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Настройки профиля" }));
+  expect(await screen.findByRole("heading", { name: "Ваш профиль" })).toBeVisible();
+  expect(screen.getByLabelText("Имя")).toHaveValue("Personal");
+  fireEvent.click(screen.getByRole("button", { name: "Пиксельный" }));
+  const avatar = screen.getByRole("button", { name: "Аватар 1 · Пиксельный" });
+  fireEvent.click(avatar);
+  expect(avatar).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Сохранить изменения" })).toBeVisible();
+});
+
 it.each([
   "PROFILE_UNAVAILABLE: The profile registry is missing. Restore profiles.json from a backup.",
   "PROFILE_UNAVAILABLE: The profile registry is invalid.",
