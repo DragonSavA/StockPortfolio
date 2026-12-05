@@ -406,5 +406,17 @@
     "page_of": "Страница {{page}} из {{total}}",
     "previous": "Назад",
     "next": "Далее"
+  },
+  "classification": {
+    "classifyAsset": "Классифицировать бумагу",
+    "noTaxonomies": "Категории пока не настроены. Их можно добавить в разделе классификаций.",
+    "add": "Добавить",
+    "weight": "Доля",
+    "searchCategories": "Поиск по категориям…",
+    "noCategoriesFound": "Категории не найдены.",
+    "searchTypes": "Поиск по типам…",
+    "noTypesFound": "Типы не найдены.",
+    "total": "Итого",
+    "more": "Ещё"
   }
 }

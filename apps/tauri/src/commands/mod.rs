@@ -28,6 +28,8 @@ pub mod platform;
 pub mod portfolio;
 pub mod portfolios;
 pub mod providers_settings;
+#[cfg(target_os = "windows")]
+pub mod purchase_limits;
 pub mod secrets;
 pub mod settings;
 pub mod spending;

@@ -109,7 +109,12 @@ async fn initialize_with_pool(
     sync_state: Arc<ProfileSyncState>,
 ) -> Result<ContextInitResult, Box<dyn std::error::Error>> {
     let (sync_outbox_wake_sender, sync_outbox_wake_receiver) = mpsc::channel(128);
-    let (writer, writer_task) = write_actor::spawn_writer_with_sync_state(
+    let start_writer = if cfg!(target_os = "windows") {
+        write_actor::spawn_writer_with_purchase_limits
+    } else {
+        write_actor::spawn_writer_with_sync_state
+    };
+    let (writer, writer_task) = start_writer(
         pool.as_ref().clone(),
         Arc::new(move || {
             let _ = sync_outbox_wake_sender.try_send(());
@@ -818,6 +823,12 @@ async fn build_context(
     Ok(BuiltContext {
         context: ServiceContext {
             portfolio_tasks: crate::listeners::PortfolioTasks::new(),
+            #[cfg(target_os = "windows")]
+            purchase_limits:
+                wealthfolio_storage_sqlite::purchase_limits::PurchaseLimitRepository::new(
+                    pool.clone(),
+                    writer.clone(),
+                ),
             #[cfg(feature = "device-sync")]
             sync_approvals: Default::default(),
             backup_scheduler: Arc::default(),

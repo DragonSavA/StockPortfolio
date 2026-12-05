@@ -10,12 +10,16 @@ vi.mock("@/hooks/use-taxonomies", () => ({
       categories: [
         { id: "equity", name: "Equity", color: "red", sortOrder: 0 },
         { id: "bonds", name: "Bonds", color: "blue", sortOrder: 1 },
+        { id: "details", parentId: "equity", name: "Bond details", color: "blue", sortOrder: 2 },
       ],
     },
     isLoading: false,
   }),
   useAssetTaxonomyAssignments: () => ({
-    data: [{ id: "assignment", taxonomyId: "custom", categoryId: "equity", weight: 3330 }],
+    data: [
+      { id: "assignment", taxonomyId: "custom", categoryId: "equity", weight: 3330 },
+      { id: "details-assignment", taxonomyId: "custom", categoryId: "details", weight: 5000 },
+    ],
     isLoading: false,
   }),
   useAssignAssetToCategory: () => ({ mutateAsync: save, isPending: false }),
@@ -142,4 +146,21 @@ it("retains an edited classification draft while its save is pending", async () 
   await waitFor(() =>
     expect(screen.queryByRole("textbox", { name: "Weight" })).not.toBeInTheDocument(),
   );
+});
+
+it("hides detailed choices and assigned rows only in the shortened category view", async () => {
+  const renderTaxonomy = (visibleLevels?: number) => (
+    <FormattingProvider locale="US">
+      <MultiSelectTaxonomy taxonomyId="custom" assetId="asset" visibleLevels={visibleLevels} />
+    </FormattingProvider>
+  );
+  const { rerender } = render(renderTaxonomy(1));
+  expect(screen.queryByText("Bond details")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(await screen.findByRole("option", { name: "Bonds" })).toBeVisible();
+  expect(screen.queryByRole("option", { name: "Bond details" })).toBeNull();
+
+  rerender(renderTaxonomy());
+  expect(await screen.findByRole("option", { name: "Bond details" })).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
 });

@@ -1,0 +1,9 @@
+DROP TRIGGER stock_purchase_asset_update;
+DROP TRIGGER stock_purchase_activity_delete;
+DROP TRIGGER stock_purchase_activity_update;
+DROP TRIGGER stock_purchase_activity_insert;
+DROP TRIGGER stock_purchase_limit_can_only_decrease;
+DROP INDEX stock_purchase_activity_date;
+DROP TABLE stock_purchase_alerts;
+DROP TABLE stock_purchase_limit_monitor;
+DROP TABLE stock_purchase_limits;

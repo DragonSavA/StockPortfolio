@@ -1,3 +1,4 @@
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { Icons } from "@wealthfolio/ui/components/ui/icons";
 import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { basicSettingsPages } from "@/features/stock-portfolio/navigation";
@@ -47,6 +48,16 @@ export default function SettingsLayout() {
             subtitle: t("settings:nav.subtitles.accounts"),
             icon: <Icons.CreditCard className="size-5" />,
           },
+          ...(isStockPortfolioBuild
+            ? [
+                {
+                  title: t("stock-portfolio:purchaseLimits.title"),
+                  href: "purchase-limits",
+                  subtitle: t("stock-portfolio:purchaseLimits.subtitle"),
+                  icon: <Icons.ShieldAlert className="size-5" />,
+                },
+              ]
+            : []),
           {
             title: t("settings:nav.items.portfolios"),
             href: "portfolios",

@@ -16,7 +16,9 @@ import type { EventCallback, UnlistenFn } from "../types";
 // Helper to adapt Tauri's event callback to our unified type
 const adaptCallback = <T>(handler: EventCallback<T>): TauriEventCallback<T> => {
   return (event) => {
-    if (/^(portfolio:|market:|asset:|broker:|device-sync:|goal:)/.test(event.event)) {
+    if (
+      /^(portfolio:|market:|asset:|broker:|device-sync:|goal:|purchase-limits:)/.test(event.event)
+    ) {
       const payload = event.payload as { scopeId?: string; data?: T };
       if (!payload?.scopeId || !matchesProfileScope(payload.scopeId)) return;
       handler({ event: event.event, payload: payload.data as T, id: event.id });
@@ -164,3 +166,8 @@ export const listenGoalSummariesUpdated = async <T>(
   const unlisten = await listen<T>("goal:summaries-updated", adaptCallback(handler));
   return adaptUnlisten(unlisten);
 };
+
+export async function listenPurchaseLimitsChanged(handler: () => void): Promise<UnlistenFn> {
+  const unlisten = await listen<null>("purchase-limits:changed", adaptCallback(handler));
+  return adaptUnlisten(unlisten);
+}

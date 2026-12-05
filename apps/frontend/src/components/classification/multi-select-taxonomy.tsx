@@ -30,6 +30,7 @@ interface MultiSelectTaxonomyProps {
   assetId: string;
   label?: string;
   disabled?: boolean;
+  visibleLevels?: number;
 }
 
 interface CategoryNode extends TaxonomyCategory {
@@ -72,15 +73,14 @@ function buildCategoryTree(categories: TaxonomyCategory[]): CategoryNode[] {
   return sortWeights(roots);
 }
 
-function flattenTree(nodes: CategoryNode[]): CategoryNode[] {
+function flattenTree(nodes: CategoryNode[], visibleLevels: number): CategoryNode[] {
   const result: CategoryNode[] = [];
 
   const traverse = (nodeList: CategoryNode[], level: number) => {
     nodeList.forEach((node) => {
-      result.push({ ...node, level });
-      if (node.children.length > 0) {
-        traverse(node.children, level + 1);
-      }
+      const children = level + 1 < visibleLevels ? node.children : [];
+      result.push({ ...node, level, children });
+      if (children.length > 0) traverse(children, level + 1);
     });
   };
 
@@ -93,6 +93,7 @@ export function MultiSelectTaxonomy({
   assetId,
   label,
   disabled = false,
+  visibleLevels = Infinity,
 }: MultiSelectTaxonomyProps) {
   const { t } = useTranslation();
   const numbers = useNumberFormatting();
@@ -134,19 +135,15 @@ export function MultiSelectTaxonomy({
     [allAssignments, taxonomyId],
   );
 
-  const categoryMap = useMemo(() => {
-    const map = new Map<string, TaxonomyCategory>();
-    if (taxonomyData?.categories) {
-      taxonomyData.categories.forEach((cat) => map.set(cat.id, cat));
-    }
-    return map;
-  }, [taxonomyData?.categories]);
+  const flatCategories = useMemo(
+    () => flattenTree(buildCategoryTree(taxonomyData?.categories ?? []), visibleLevels),
+    [taxonomyData?.categories, visibleLevels],
+  );
 
-  const flatCategories = useMemo(() => {
-    if (!taxonomyData?.categories) return [];
-    const tree = buildCategoryTree(taxonomyData.categories);
-    return flattenTree(tree);
-  }, [taxonomyData?.categories]);
+  const categoryMap = useMemo(
+    () => new Map<string, TaxonomyCategory>(flatCategories.map((cat) => [cat.id, cat])),
+    [flatCategories],
+  );
 
   const assignedCategoryIds = useMemo(
     () => new Set(assignments.map((a) => a.categoryId)),

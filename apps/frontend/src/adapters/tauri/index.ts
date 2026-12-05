@@ -300,3 +300,11 @@ export {
   type CloudBackupOperation,
 } from "../shared/cloud-backups";
 export { downloadCloudBackup, previewCloudBackupRestore } from "./cloud-backups";
+
+export type { PurchaseLimit, PurchaseLimitStatus, PurchaseWindowHours } from "../types";
+export {
+  getStockPurchaseLimits,
+  lowerStockPurchaseLimit,
+  acknowledgeStockPurchaseAlert,
+} from "./purchase-limits";
+export { listenPurchaseLimitsChanged } from "./events";

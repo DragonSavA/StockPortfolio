@@ -1,3 +1,5 @@
+import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
+import { PurchaseLimitWarning } from "@/features/stock-portfolio/purchase-limit-warning";
 import SpendingActivityPage from "@/features/spending/pages/spending-activity-page";
 import { getSpendingBackgroundLocation } from "@/features/spending/lib/activity-entry";
 import { AppScreenRoutes } from "@/app-screen-routes";
@@ -132,6 +134,11 @@ const AppLayoutContent = () => {
                   data-tauri-drag-region="true"
                   className="draggable pointer-events-auto absolute inset-x-0 top-0 z-50 h-6 cursor-grab opacity-0"
                 ></div>
+              )}
+              {isStockPortfolioBuild && (
+                <PurchaseLimitWarning
+                  className={cn("mx-3 mb-2 shrink-0", hasWindowDragRegion ? "mt-6" : "mt-2")}
+                />
               )}
               {shouldUseMobileNavigation ? (
                 <MobileNavigationContainer />

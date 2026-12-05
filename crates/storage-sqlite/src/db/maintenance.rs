@@ -282,6 +282,7 @@ fn build_candidate(
                     [instance_id],
                 ).map_err(|e| Error::Database(DatabaseError::RestoreFailed(e.to_string())))?;
             }
+            crate::purchase_limits::preserve_tighter_limits(current, candidate)?;
             remove_database_files(path_str(&workspace.scratch)?)?;
         }
         MaintenanceRequest::Enable { .. } | MaintenanceRequest::Disable => {

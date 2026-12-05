@@ -1242,6 +1242,12 @@ fn start_workers(
         ));
     }
 
+    #[cfg(target_os = "windows")]
+    workers.push(crate::purchase_limits::spawn_monitor(
+        handle.clone(),
+        Arc::clone(context),
+    ));
+
     // Background device sync engine (self-skips when the device is not READY).
     #[cfg(feature = "device-sync")]
     {

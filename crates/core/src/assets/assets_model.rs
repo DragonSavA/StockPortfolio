@@ -398,6 +398,11 @@ impl AssetKind {
         matches!(self, AssetKind::Investment | AssetKind::PrivateEquity)
     }
 
+    pub fn is_equity_like(&self, instrument_type: Option<&InstrumentType>) -> bool {
+        matches!(self, Self::Investment)
+            && matches!(instrument_type, None | Some(InstrumentType::Equity))
+    }
+
     /// Check if this asset kind is a liability (debts that reduce net worth).
     pub fn is_liability(&self) -> bool {
         matches!(self, AssetKind::Liability)
@@ -467,8 +472,7 @@ impl Asset {
     /// Legacy assets may not have `instrument_type` populated, so untyped
     /// investment assets are treated as equity-like for lot accounting.
     pub fn is_equity_like(&self) -> bool {
-        matches!(self.kind, AssetKind::Investment)
-            && matches!(self.instrument_type, None | Some(InstrumentType::Equity))
+        self.kind.is_equity_like(self.instrument_type.as_ref())
     }
 
     /// Returns true if this asset is a bond / fixed-income instrument.

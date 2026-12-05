@@ -1,6 +1,6 @@
 import { matchPath } from "react-router-dom";
 
-export const basicSettingsPages = ["general", "appearance", "accounts", "about"];
+export const basicSettingsPages = ["general", "appearance", "accounts", "purchase-limits", "about"];
 
 const basicRoutes = [
   "/holdings",

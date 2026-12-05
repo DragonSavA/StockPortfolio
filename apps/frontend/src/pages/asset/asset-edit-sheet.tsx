@@ -1,3 +1,4 @@
+import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
 import { useIsMobileViewport } from "@/hooks/use-platform";
 import { cn } from "@/lib/utils";
 import { getTaxonomyLabel } from "@/lib/taxonomy-labels";
@@ -494,6 +495,12 @@ function SymbolMappingRow({
   );
 }
 
+// GICS sub-industries and individual countries are available in advanced mode.
+const CLASSIFICATION_LEVELS: Partial<Record<string, number>> = {
+  industries_gics: 3,
+  regions: 2,
+};
+
 export function AssetEditSheet({
   asset,
   latestQuote,
@@ -505,6 +512,7 @@ export function AssetEditSheet({
   const dateFormatting = useDateFormatting();
 
   const { t } = useTranslation();
+  const { isBasicMode } = useStockPortfolioMode();
   const isMobile = useIsMobileViewport();
   const EDIT_INSTRUMENT_TYPE_OPTIONS = useMemo(
     () =>
@@ -598,12 +606,15 @@ export function AssetEditSheet({
 
   // Split taxonomies by selection type
   const { singleSelectTaxonomies, multiSelectTaxonomies } = useMemo(() => {
-    const sorted = [...taxonomies].sort((a, b) => a.sortOrder - b.sortOrder);
+    const hiddenTaxonomies = new Set(["instrument_type", "asset_classes", "custom_groups"]);
+    const sorted = taxonomies
+      .filter(({ id }) => !isBasicMode || !hiddenTaxonomies.has(id))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
     return {
       singleSelectTaxonomies: sorted.filter((t) => t.isSingleSelect),
       multiSelectTaxonomies: sorted.filter((t) => !t.isSingleSelect),
     };
-  }, [taxonomies]);
+  }, [taxonomies, isBasicMode]);
 
   const form = useForm<AssetFormValues>({
     resolver: zodResolver(assetFormSchema(t)) as Resolver<AssetFormValues>,
@@ -1218,6 +1229,7 @@ export function AssetEditSheet({
                     <MultiSelectTaxonomy
                       key={taxonomy.id}
                       taxonomyId={taxonomy.id}
+                      visibleLevels={isBasicMode ? CLASSIFICATION_LEVELS[taxonomy.id] : undefined}
                       assetId={asset.id}
                       label={getTaxonomyLabel(t, taxonomy.id, taxonomy.name)}
                     />

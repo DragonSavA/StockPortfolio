@@ -45,6 +45,7 @@ pub mod lots;
 pub mod market_data;
 pub mod portfolio;
 pub mod portfolios;
+pub mod purchase_limits;
 pub mod settings;
 pub mod spending;
 pub mod sync;

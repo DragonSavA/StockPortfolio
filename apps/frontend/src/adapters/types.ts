@@ -466,3 +466,23 @@ export interface BackupImportPreview {
     activityCount: number;
   };
 }
+
+export type PurchaseWindowHours = 24 | 72 | 168 | 720;
+
+export interface PurchaseLimit {
+  hours: PurchaseWindowHours;
+  limitMinor: number;
+  spent: string;
+  exceeded: boolean;
+}
+
+interface PurchaseAlert {
+  id: string;
+  occurredAt: string;
+  windows: PurchaseLimit[];
+}
+
+export interface PurchaseLimitStatus {
+  limits: PurchaseLimit[];
+  unreadAlert: PurchaseAlert | null;
+}

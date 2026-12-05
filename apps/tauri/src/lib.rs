@@ -13,6 +13,8 @@ mod portfolio_jobs;
 mod profile_lifecycle;
 mod profile_startup;
 mod profiles;
+#[cfg(target_os = "windows")]
+mod purchase_limits;
 mod scheduler;
 mod secret_store;
 mod services;
@@ -437,6 +439,13 @@ pub fn run() {
             commands::limits::calculate_deposits_for_contribution_limit,
             commands::limits::get_contribution_limit_details,
             commands::limits::set_contribution_activity_excluded,
+            // Windows stock purchase limits
+            #[cfg(target_os = "windows")]
+            commands::purchase_limits::get_stock_purchase_limits,
+            #[cfg(target_os = "windows")]
+            commands::purchase_limits::lower_stock_purchase_limit,
+            #[cfg(target_os = "windows")]
+            commands::purchase_limits::acknowledge_stock_purchase_alert,
             commands::cloud_backups::cloud_backup_action,
             commands::cloud_backups::cloud_backup_capture,
             commands::cloud_backups::cloud_backup_download,

@@ -23,6 +23,7 @@ import NotFoundPage from "@/pages/not-found";
 import SettingsAccountsPage from "@/pages/settings/accounts/accounts-page";
 import PortfoliosPage from "@/pages/settings/portfolios/portfolios-page";
 import SettingsAppearancePage from "@/pages/settings/appearance/appearance-page";
+import PurchaseLimitsPage from "@/pages/settings/purchase-limits/purchase-limits-page";
 import SettingsLayout from "@/pages/settings/settings-layout";
 import AccountPage from "./pages/account/account-page";
 import AiAssistantPage from "./pages/ai-assistant/ai-assistant-page";
@@ -134,6 +135,7 @@ export const AppScreenRoutes = memo(function AppScreenRoutes({ location }: AppSc
         <Route path="portfolios" element={<PortfoliosPage />} />
         <Route path="appearance" element={<SettingsAppearancePage />} />
         <Route path="about" element={<AboutSettingsPage />} />
+        {isStockPortfolioBuild && <Route path="purchase-limits" element={<PurchaseLimitsPage />} />}
         <Route path="exports" element={<ExportSettingsPage />} />
         <Route path="contribution-limits" element={<ContributionLimitPage />} />
         <Route path="contribution-limits/:limitId" element={<ContributionLimitDetailPage />} />

@@ -1,10 +1,14 @@
 import { expect, it } from "vitest";
 import { basicModeRedirect } from "./navigation";
 
-it.each(["/holdings", "/holdings/asset-id", "/activities", "/securities", "/settings/about"])(
-  "keeps %s in basic mode",
-  (path) => expect(basicModeRedirect(path)).toBeUndefined(),
-);
+it.each([
+  "/holdings",
+  "/holdings/asset-id",
+  "/activities",
+  "/securities",
+  "/settings/about",
+  "/settings/purchase-limits",
+])("keeps %s in basic mode", (path) => expect(basicModeRedirect(path)).toBeUndefined());
 
 it.each([
   ["/", "/holdings"],

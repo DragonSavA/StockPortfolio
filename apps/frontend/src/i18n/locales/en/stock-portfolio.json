@@ -14,5 +14,31 @@
     "credit": "Developed by DragonSavA with Codex",
     "repository": "Project on GitHub",
     "upstream": "Based on Wealthfolio"
+  },
+  "purchaseLimits": {
+    "title": "Purchase limits",
+    "subtitle": "Purchase totals and current limits",
+    "description": "The totals include posted ruble purchases and their fees across all accounts. Each limit can only be lowered.",
+    "spentOfLimit": "{{spent}} of {{limit}}",
+    "exceeded": "Limit exceeded",
+    "lower": "Lower limit",
+    "lowerPeriod": "Lower limit ({{period}})",
+    "lowerDescription": "{{period}} · current limit {{limit}}. This change is permanent.",
+    "newLimit": "New limit in rubles",
+    "confirmLower": "Confirm lower limit",
+    "loadFailed": "Could not load purchase limits.",
+    "saveFailed": "Could not lower the limit. Check the amount and try again.",
+    "warningTitle": "Purchase limit exceeded",
+    "warningDescription": "Purchases including fees exceeded the configured amount for these periods.",
+    "warningAmounts": "Purchases of {{spent}} with a limit of {{limit}}",
+    "details": "Details",
+    "acknowledge": "Got it",
+    "acknowledgementFailed": "Could not save your acknowledgement. Try again.",
+    "period": {
+      "day": "Last 24 hours",
+      "threeDays": "Last 3 days",
+      "week": "Last 7 days",
+      "month": "Last 30 days"
+    }
   }
 }

@@ -282,14 +282,14 @@ impl WriteProjection {
 /// Use [`spawn_writer_with_outbox_observer`] anywhere that matters; this is for
 /// tests and throwaway pools.
 pub fn spawn_writer(pool: DbPool) -> Result<WriteHandle> {
-    spawn_writer_inner(pool, None, Arc::default()).map(|(handle, _task)| handle)
+    spawn_writer_inner(pool, None, Arc::default(), false).map(|(handle, _task)| handle)
 }
 
 pub fn spawn_writer_with_outbox_observer(
     pool: DbPool,
     outbox_observer: OutboxObserver,
 ) -> Result<(WriteHandle, WriterTask)> {
-    spawn_writer_inner(pool, Some(outbox_observer), Arc::default())
+    spawn_writer_inner(pool, Some(outbox_observer), Arc::default(), false)
 }
 
 /// Open a writer using its profile's retained sync state.
@@ -299,13 +299,22 @@ pub fn spawn_writer_with_sync_state(
     outbox_observer: OutboxObserver,
     sync_state: Arc<ProfileSyncState>,
 ) -> Result<(WriteHandle, WriterTask)> {
-    spawn_writer_inner(pool, Some(outbox_observer), sync_state)
+    spawn_writer_inner(pool, Some(outbox_observer), sync_state, false)
+}
+
+pub fn spawn_writer_with_purchase_limits(
+    pool: DbPool,
+    outbox_observer: OutboxObserver,
+    sync_state: Arc<ProfileSyncState>,
+) -> Result<(WriteHandle, WriterTask)> {
+    spawn_writer_inner(pool, Some(outbox_observer), sync_state, true)
 }
 
 fn spawn_writer_inner(
     pool: DbPool,
     outbox_observer: Option<OutboxObserver>,
     sync_state: Arc<ProfileSyncState>,
+    monitor_purchase_limits: bool,
 ) -> Result<(WriteHandle, WriterTask)> {
     fn acquire_writer_connection(pool: &DbPool) -> Result<super::DbConnection> {
         const PER_ATTEMPT_TIMEOUT: Duration = Duration::from_millis(800);
@@ -363,8 +372,16 @@ fn spawn_writer_inner(
             // Then convert back to core::Error at the boundary.
             let result: Result<WriteJobResult> = conn
                 .immediate_transaction::<_, StorageError, _>(|c| {
-                    // Call the job and convert its error to StorageError if needed
-                    job(c).map_err(StorageError::from)
+                    if monitor_purchase_limits {
+                        // A prior purchase can expire while the profile is asleep
+                        // or between ticks. Advance that state before a new buy.
+                        crate::purchase_limits::evaluate_if_due(c, chrono::Utc::now())?;
+                    }
+                    let result = job(c)?;
+                    if monitor_purchase_limits {
+                        crate::purchase_limits::evaluate_if_due(c, chrono::Utc::now())?;
+                    }
+                    Ok(result)
                 })
                 .map_err(|e: StorageError| e.into());
 
