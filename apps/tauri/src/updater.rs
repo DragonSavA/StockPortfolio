@@ -160,10 +160,17 @@ fn extract_screenshots(raw_json: &serde_json::Value) -> Option<Vec<String>> {
     })
 }
 
+pub(super) fn is_configured(app_handle: &AppHandle) -> bool {
+    app_handle.config().plugins.0.contains_key("updater")
+}
+
 /// Check for updates and return update info if available.
 /// Returns `Ok(Some(UpdateInfo))` if an update is available,
-/// `Ok(None)` if already up-to-date.
+/// `Ok(None)` if already up-to-date or no updater is configured.
 pub async fn check_for_update(app_handle: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    if !is_configured(&app_handle) {
+        return Ok(None);
+    }
     let is_appstore = is_app_store_build();
 
     let update = app_handle
@@ -223,6 +230,9 @@ struct UpdateDownloadProgress {
 /// Emits `app:update-download-progress` events so the frontend can show progress.
 /// Returns `Err` on failure so the frontend can display the error inline.
 pub async fn install_update(app_handle: AppHandle) -> Result<(), String> {
+    if !is_configured(&app_handle) {
+        return Err("Install a newer build from this project's distribution channel.".to_string());
+    }
     // The update dialog offers no install for these, but refuse any request.
     if let Some(source) = external_update_source().await? {
         return Err(source.message().to_string());

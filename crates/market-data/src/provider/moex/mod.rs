@@ -25,7 +25,6 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
-use log::debug;
 use reqwest::Client;
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
@@ -45,9 +44,10 @@ use crate::models::{
 use crate::provider::{MarketDataProvider, ProviderCapabilities, RateLimit};
 use crate::registry::{RateLimitConfig, RateLimiter};
 
+mod tls;
+
 const PROVIDER_ID: &str = "MOEX";
 const MIC: &str = "MISX";
-const BASE_URL: &str = "https://iss.moex.com/iss";
 /// Upper bound on history pages per board (100 rows each, ~40 years of
 /// trading days) so a malformed cursor cannot loop forever.
 const MAX_HISTORY_PAGES: usize = 100;
@@ -556,7 +556,7 @@ fn currency_hint(context: &QuoteContext) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 pub struct MoexProvider {
-    client: Client,
+    client: Result<Client, reqwest::Error>,
     request_limiter: RateLimiter,
 }
 
@@ -568,9 +568,7 @@ impl Default for MoexProvider {
 
 impl MoexProvider {
     pub fn new() -> Self {
-        let client = crate::provider::http_client_builder()
-            .build()
-            .unwrap_or_else(|_| wealthfolio_http::client());
+        let client = tls::client();
         let request_limiter = RateLimiter::new();
         let provider_id: ProviderId = Cow::Borrowed(PROVIDER_ID);
         // History pagination issues several requests per sync; meter each one.
@@ -588,22 +586,17 @@ impl MoexProvider {
     }
 
     async fn get_json(&self, path_and_query: &str) -> Result<IssResponse, MarketDataError> {
+        let client = self
+            .client
+            .as_ref()
+            .map_err(|error| MarketDataError::ProviderError {
+                provider: PROVIDER_ID.to_string(),
+                message: format!("Could not initialize the MOEX TLS client: {error}"),
+            })?;
+        let url = tls::url(path_and_query)?;
         let provider_id: ProviderId = Cow::Borrowed(PROVIDER_ID);
         self.request_limiter.acquire(&provider_id).await;
-        let url = format!("{}/{}", BASE_URL, path_and_query);
-        debug!("MOEX GET {}", url);
-        let response = self.client.get(&url).send().await.map_err(|e| {
-            if e.is_timeout() {
-                MarketDataError::Timeout {
-                    provider: PROVIDER_ID.to_string(),
-                }
-            } else {
-                MarketDataError::ProviderError {
-                    provider: PROVIDER_ID.to_string(),
-                    message: format!("HTTP request failed: {}", e),
-                }
-            }
-        })?;
+        let response = client.get(url).send().await.map_err(tls::request_error)?;
         if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(MarketDataError::RateLimited {
                 provider: PROVIDER_ID.to_string(),
@@ -623,7 +616,7 @@ impl MoexProvider {
             } else {
                 MarketDataError::ProviderError {
                     provider: PROVIDER_ID.to_string(),
-                    message: format!("JSON parse error: {}", error),
+                    message: format!("JSON parse error: {}", error.without_url()),
                 }
             }
         })

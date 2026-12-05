@@ -1,117 +1,67 @@
 name: Build Windows Installer
 
-# On-demand Windows build for testing branches. Produces the NSIS installer
-# as a workflow artifact — no tag, no GitHub release.
-#
-# Manual only: run it from Actions → "Build Windows Installer" → "Run workflow"
-# and pick the branch to build from the ref dropdown. This requires the file to
-# be present on the default branch (workflow_dispatch is only exposed once it
-# lands on main).
-
 on:
+  push:
+    branches: ["**"]
   workflow_dispatch:
-    inputs:
-      target:
-        description: "Windows target"
-        type: choice
-        default: aarch64-pc-windows-msvc
-        options:
-          - aarch64-pc-windows-msvc
-          - x86_64-pc-windows-msvc
-      sign:
-        description: "Authenticode-sign (the windows-signing environment must allow this branch)"
-        type: boolean
-        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-latest
-    permissions:
-      contents: read
-      id-token: write
-    environment: ${{ inputs.sign && 'windows-signing' || '' }}
+    timeout-minutes: 75
     env:
-      TARGET: ${{ inputs.target || 'aarch64-pc-windows-msvc' }}
+      CARGO_INCREMENTAL: 0
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Verify vendored OpenSSL Perl prerequisite
+      - name: Verify the vendored OpenSSL Perl prerequisite
         shell: bash
         run: perl -v
 
-      - name: Rust setup
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install the pinned Rust toolchain and Windows target
+        run: rustup toolchain install --profile minimal --target x86_64-pc-windows-msvc --no-self-update
 
-      - name: Install Rust target
-        run: rustup target add ${{ env.TARGET }}
-
-      - name: pnpm Setup
+      - name: Set up pnpm
         uses: pnpm/action-setup@v4
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          # Reuse the caches warmed on main by cache-warm.yml.
-          shared-key:
-            release-${{ env.TARGET == 'aarch64-pc-windows-msvc' && 'windows-aarch64' ||
-            'windows-x86_64' }}
-          save-if: false
-
-      - name: Sync node version and setup cache
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: "pnpm"
+          cache: pnpm
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: stock-portfolio-windows-x64
+
+      - name: Verify the MOEX provider and TLS policy
+        run: cargo test --locked --target x86_64-pc-windows-msvc -p wealthfolio-market-data --lib provider::moex
 
       - name: Install frontend dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
-      - name: Check Connect build configuration
-        env:
-          CONNECT_AUTH_URL: ${{ vars.CONNECT_AUTH_URL }}
-          CONNECT_AUTH_PUBLISHABLE_KEY: ${{ vars.CONNECT_AUTH_PUBLISHABLE_KEY }}
-          CONNECT_STORAGE_ALLOWED_HOSTS: ${{ secrets.CONNECT_STORAGE_ALLOWED_HOSTS }}
-        run: python .github/scripts/check_connect_build.py --github-env
+      - name: Build package declarations
+        run: pnpm build:types
 
-      - name: Set up Windows code signing
-        if: inputs.sign
-        id: win-signing
-        shell: pwsh
-        env:
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
-          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
-          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
-        run: ./.github/scripts/windows-signing.ps1 setup
+      - name: Build the NSIS installer
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
 
-      - name: Build the app (no release)
-        uses: tauri-apps/tauri-action@v0
-        env:
-          CONNECT_AUTH_URL: ${{ vars.CONNECT_AUTH_URL }}
-          CONNECT_AUTH_PUBLISHABLE_KEY: ${{ vars.CONNECT_AUTH_PUBLISHABLE_KEY }}
-          CONNECT_API_URL: ${{ vars.CONNECT_API_URL }}
-          CONNECT_OAUTH_CALLBACK_URL: ${{ vars.CONNECT_OAUTH_CALLBACK_URL }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-        with:
-          args:
-            --target ${{ env.TARGET }} --bundles nsis ${{ steps.win-signing.outputs.args }} --
-            --locked
-
-      - name: Verify Authenticode signatures
-        if: inputs.sign
-        shell: pwsh
-        run: ./.github/scripts/windows-signing.ps1 verify
-
-      - name: Upload installer artifact
+      - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:
-          name: wealthfolio-${{ env.TARGET }}-nsis
-          path: target/${{ env.TARGET }}/release/bundle/nsis/*.exe
+          name: stock-portfolio-windows-x64
+          path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 7

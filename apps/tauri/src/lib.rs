@@ -80,7 +80,9 @@ mod desktop {
 
     /// Initializes desktop-specific plugins.
     pub fn init_plugins(handle: &AppHandle) {
-        let _ = handle.plugin(tauri_plugin_updater::Builder::new().build());
+        if updater::is_configured(handle) {
+            let _ = handle.plugin(tauri_plugin_updater::Builder::new().build());
+        }
     }
 
     /// Opens the database asynchronously so the startup gate can render.

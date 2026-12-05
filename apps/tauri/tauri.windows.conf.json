@@ -1,0 +1,36 @@
+{
+  "productName": "Stock Portfolio",
+  "mainBinaryName": "StockPortfolio",
+  "identifier": "ru.dragonsava.stockportfolio",
+  "bundle": {
+    "targets": ["nsis"],
+    "icon": ["icons/stock-portfolio.ico"],
+    "publisher": "DragonSavA",
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": null,
+    "deep-link": {
+      "desktop": {
+        "schemes": ["stockportfolio"]
+      },
+      "schemes": ["stockportfolio"]
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": true,
+        "dragDropEnabled": false,
+        "fullscreen": false,
+        "resizable": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "title": "Stock Portfolio",
+        "width": 1440,
+        "height": 960
+      }
+    ]
+  }
+}
