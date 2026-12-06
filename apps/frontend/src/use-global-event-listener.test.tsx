@@ -31,6 +31,7 @@ vi.mock("@/adapters", () => {
     ...Object.fromEntries(
       [
         "listenAssetClassificationsChanged",
+        "listenAssetLogosChanged",
         "listenBrokerSyncStart",
         "listenBrokerSyncComplete",
         "listenBrokerSyncError",
@@ -94,6 +95,17 @@ describe("day-advance recovery through the existing portfolio job", () => {
 
     expect(client.getQueryState(latestQuotes)?.isInvalidated).toBe(true);
     expect(client.getQueryState(quoteHistory)?.isInvalidated).toBe(true);
+  });
+
+  it("refreshes the logo index when background enrichment finishes", async () => {
+    const { client } = await setup();
+    const logoIndex = [QueryKeys.ASSET_LOGO_INDEX];
+    client.setQueryData(logoIndex, []);
+
+    fire("listenAssetLogosChanged");
+
+    expect(client.getQueryState(logoIndex)?.isInvalidated).toBe(true);
+    expect(mocks.updatePortfolio).not.toHaveBeenCalled();
   });
 
   it("requests one update across holdings and asset reads, then can advance another day", async () => {

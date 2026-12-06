@@ -829,6 +829,11 @@ async fn build_context(
                     pool.clone(),
                     writer.clone(),
                 ),
+            #[cfg(target_os = "windows")]
+            finrange: wealthfolio_storage_sqlite::assets::FinrangeRepository::new(
+                pool.clone(),
+                writer.clone(),
+            ),
             #[cfg(feature = "device-sync")]
             sync_approvals: Default::default(),
             backup_scheduler: Arc::default(),

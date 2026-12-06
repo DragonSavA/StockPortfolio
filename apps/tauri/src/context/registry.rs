@@ -58,6 +58,8 @@ pub struct ServiceContext {
     pub limits_service: Arc<dyn limits::ContributionLimitServiceTrait>,
     #[cfg(target_os = "windows")]
     pub purchase_limits: wealthfolio_storage_sqlite::purchase_limits::PurchaseLimitRepository,
+    #[cfg(target_os = "windows")]
+    pub finrange: wealthfolio_storage_sqlite::assets::FinrangeRepository,
     pub fx_service: Arc<dyn fx::FxServiceTrait>,
     pub performance_service: Arc<dyn portfolio::performance::PerformanceServiceTrait>,
     pub income_service: Arc<dyn portfolio::income::IncomeServiceTrait>,

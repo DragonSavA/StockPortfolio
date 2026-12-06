@@ -1,0 +1,4 @@
+DROP TRIGGER finrange_keep_industry_removed;
+DROP TRIGGER finrange_keep_logo_removed;
+DROP TRIGGER finrange_enqueue_asset;
+DROP TABLE finrange_asset_details_pending;

@@ -40,6 +40,9 @@ pub const MARKET_SYNC_ERROR: &str = "market:sync-error";
 /// Event emitted when asset taxonomy assignments change.
 pub const ASSET_CLASSIFICATIONS_CHANGED: &str = "asset:classifications-changed";
 
+#[cfg(target_os = "windows")]
+pub const ASSET_LOGOS_CHANGED: &str = "asset:logos-changed";
+
 /// Event emitted when the broker sync process starts.
 pub const BROKER_SYNC_START: &str = "broker:sync-start";
 

@@ -243,6 +243,7 @@ export {
   listenDeviceSyncRestore,
   listenPortfolioUpdateError,
   listenAssetClassificationsChanged,
+  listenAssetLogosChanged,
   listenMarketSyncComplete,
   listenMarketSyncStart,
   listenMarketSyncError,

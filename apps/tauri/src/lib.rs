@@ -7,6 +7,8 @@ mod data_dir;
 mod database;
 mod domain_events;
 mod events;
+#[cfg(target_os = "windows")]
+mod finrange;
 mod listeners;
 mod mcp;
 mod portfolio_jobs;

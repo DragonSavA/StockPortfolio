@@ -181,6 +181,10 @@ export const listenAssetClassificationsChanged = <T>(
 // Desktop-only features - no-op in web
 const noopUnlisten: UnlistenFn = () => Promise.resolve();
 
+export const listenAssetLogosChanged = (_handler: EventCallback<unknown>): Promise<UnlistenFn> => {
+  return Promise.resolve(noopUnlisten);
+};
+
 // Android app only; in a browser, Back is the browser's history back.
 export const listenBackButton = (_handler: () => void): Promise<UnlistenFn> => {
   return Promise.resolve(noopUnlisten);

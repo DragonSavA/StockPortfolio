@@ -2,6 +2,7 @@
 import {
   isTauri,
   listenAssetClassificationsChanged,
+  listenAssetLogosChanged,
   listenBrokerSyncComplete,
   listenBrokerSyncError,
   listenBrokerSyncStart,
@@ -429,6 +430,14 @@ const useGlobalEventListener = () => {
         [
           "asset-classifications-changed",
           listenAssetClassificationsChanged(handleAssetClassificationsChanged),
+        ],
+        [
+          "asset-logos-changed",
+          listenAssetLogosChanged(() => {
+            void queryClientRef.current.invalidateQueries({
+              queryKey: [QueryKeys.ASSET_LOGO_INDEX],
+            });
+          }),
         ],
         [
           "goal-summaries-updated",

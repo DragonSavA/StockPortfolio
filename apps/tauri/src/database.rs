@@ -1247,6 +1247,11 @@ fn start_workers(
         handle.clone(),
         Arc::clone(context),
     ));
+    #[cfg(target_os = "windows")]
+    workers.push(crate::finrange::spawn_worker(
+        handle.clone(),
+        Arc::clone(context),
+    ));
 
     // Background device sync engine (self-skips when the device is not READY).
     #[cfg(feature = "device-sync")]

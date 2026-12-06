@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from "@/test/render";
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { createInstance } from "i18next";
 import { Activity, type ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import ruAsset from "@/i18n/locales/ru/asset.json";
+import ruCommon from "@/i18n/locales/ru/common.json";
 import { assetLogoRegistry } from "@/lib/asset-logo-registry";
 import { LogoImageError, type NormalizedLogoImage } from "@/lib/normalize-logo-image";
 import { AssetLogoDialog } from "./asset-logo-dialog";
@@ -92,6 +96,23 @@ describe("AssetLogoDialog", () => {
     vi.clearAllMocks();
     assetLogoRegistry.reset();
     hooks.useSetLogo = () => ({ mutateAsync: setLogoMutate, isPending: false });
+  });
+
+  it("renders the manual logo editor and its file validation in Russian", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "ru", resources: { ru: { asset: ruAsset, common: ruCommon } } });
+    normalizeLogoImage.mockRejectedValueOnce(new LogoImageError("unsupported_type"));
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AssetLogoDialog open onOpenChange={vi.fn()} assetId="gazp" symbol="GAZP" name="Газпром" />
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByText("Логотип бумаги")).toBeInTheDocument();
+    expect(screen.getByText("Предпросмотр")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Сохранить логотип" })).toBeDisabled();
+    selectFile();
+    expect(await screen.findByText(ruAsset.logo.error_unsupported_type)).toBeInTheDocument();
   });
 
   it("shows the Default badge, no Reset, and a disabled Save until an image is ready", () => {

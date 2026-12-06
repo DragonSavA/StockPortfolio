@@ -131,6 +131,13 @@ export async function listenAssetClassificationsChanged<T>(
   return adaptUnlisten(unlisten);
 }
 
+export async function listenAssetLogosChanged(
+  handler: EventCallback<unknown>,
+): Promise<UnlistenFn> {
+  const unlisten = await listen<unknown>("asset:logos-changed", adaptCallback(handler));
+  return adaptUnlisten(unlisten);
+}
+
 export async function listenBrokerSyncStart<T>(handler: EventCallback<T>): Promise<UnlistenFn> {
   const unlisten = await listen<T>("broker:sync-start", adaptCallback(handler));
   return adaptUnlisten(unlisten);

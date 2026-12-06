@@ -9,6 +9,7 @@
 
 use base64::engine::general_purpose::{STANDARD as BASE64_STANDARD, STANDARD_NO_PAD};
 use base64::Engine as _;
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -37,6 +38,23 @@ pub struct AssetLogo {
     pub height: i32,
     pub created_at: String,
     pub updated_at: String,
+}
+
+impl AssetLogo {
+    pub(super) fn from_base64(asset_id: &str, data: &str) -> Result<Self> {
+        let validated = decode_and_validate(data)?;
+        let now = Utc::now().to_rfc3339();
+        Ok(Self {
+            asset_id: asset_id.to_string(),
+            mime_type: ASSET_LOGO_MIME_PNG.to_string(),
+            data_base64: BASE64_STANDARD.encode(&validated.bytes),
+            sha256: validated.sha256_hex,
+            width: validated.width as i32,
+            height: validated.height as i32,
+            created_at: now.clone(),
+            updated_at: now,
+        })
+    }
 }
 
 /// Lightweight index entry (no bytes) for the frontend logo registry.
