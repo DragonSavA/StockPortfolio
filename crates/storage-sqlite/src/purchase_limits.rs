@@ -114,6 +114,8 @@ struct MonitorRow {
     last_checked_at: Option<String>,
     #[diesel(sql_type = Nullable<Text>)]
     next_check_at: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    initial_entry_started_at: Option<String>,
 }
 
 impl MonitorRow {
@@ -132,7 +134,7 @@ impl MonitorRow {
 
 fn monitor(conn: &mut SqliteConnection) -> Result<MonitorRow> {
     Ok(diesel::sql_query(
-        "SELECT source_revision, evaluated_revision, last_checked_at, next_check_at \
+        "SELECT source_revision, evaluated_revision, last_checked_at, next_check_at, initial_entry_started_at \
          FROM stock_purchase_limit_monitor WHERE singleton = 1",
     )
     .get_result(conn)
@@ -174,6 +176,8 @@ fn load_limits(conn: &mut SqliteConnection) -> Result<Vec<PurchaseLimit>> {
 struct PurchaseRow {
     #[diesel(sql_type = Text)]
     activity_date: String,
+    #[diesel(sql_type = Text)]
+    created_at: String,
     #[diesel(sql_type = Nullable<Text>)]
     quantity: Option<String>,
     #[diesel(sql_type = Nullable<Text>)]
@@ -189,7 +193,10 @@ struct PurchaseRow {
 }
 
 impl PurchaseRow {
-    fn execution(&self) -> Option<(DateTime<Utc>, Decimal)> {
+    fn execution(&self, initial_entry_ends: DateTime<Utc>) -> Option<(DateTime<Utc>, Decimal)> {
+        if parse_db_datetime(&self.created_at)? < initial_entry_ends {
+            return None;
+        }
         let kind = AssetKind::from_db_str(&self.kind)?;
         let instrument_type = self
             .instrument_type
@@ -220,10 +227,12 @@ fn purchases(conn: &mut SqliteConnection, now: DateTime<Utc>) -> Result<Vec<Purc
     let earliest = (now - TimeDelta::days(31)).format("%Y-%m-%d").to_string();
     let effective_type = effective_type_sql("a");
     Ok(diesel::sql_query(format!(
-        "SELECT a.activity_date, a.quantity, a.unit_price, a.amount, a.fee, s.kind, s.instrument_type \
+        "SELECT a.activity_date, a.created_at, a.quantity, a.unit_price, a.amount, a.fee, s.kind, s.instrument_type \
          FROM activities a JOIN assets s ON s.id = a.asset_id \
          WHERE a.status = 'POSTED' AND a.currency = 'RUB' AND a.activity_date >= ? \
-           AND {effective_type} = 'BUY'"
+           AND {effective_type} = 'BUY' AND COALESCE(a.source_system, '') <> 'CSV' COLLATE NOCASE \
+           AND NOT EXISTS (SELECT 1 FROM import_runs r WHERE r.id = a.import_run_id \
+                           AND r.source_system = 'csv' COLLATE NOCASE)"
     ))
     .bind::<Text, _>(earliest)
     .load(conn)
@@ -238,12 +247,16 @@ pub(crate) fn evaluate_if_due(conn: &mut SqliteConnection, now: DateTime<Utc>) -
     }
 
     let mut limits = load_limits(conn)?;
+    let initial_entry_ends = monitor
+        .initial_entry_started_at
+        .as_deref()
+        .and_then(parse_db_datetime)
+        .and_then(|started| started.checked_add_signed(TimeDelta::hours(24)));
     let purchases = purchases(conn, now)?;
-    let (next, crossed) = evaluate_purchase_limits(
-        &mut limits,
-        purchases.iter().filter_map(PurchaseRow::execution),
-        now,
-    );
+    let executions = purchases
+        .iter()
+        .filter_map(|row| row.execution(initial_entry_ends?));
+    let (next, crossed) = evaluate_purchase_limits(&mut limits, executions, now);
 
     for limit in &limits {
         diesel::sql_query(
@@ -313,7 +326,7 @@ fn load_status(conn: &mut SqliteConnection) -> Result<PurchaseLimitStatus> {
         unread_alert: read_alert(
             conn,
             "SELECT id, occurred_at, windows FROM stock_purchase_alerts \
-             WHERE acknowledged_at IS NULL ORDER BY occurred_at, id LIMIT 1",
+             WHERE superseded = 0 AND acknowledged_at IS NULL ORDER BY occurred_at, id LIMIT 1",
         )?,
     })
 }
@@ -328,7 +341,7 @@ fn pending_notification(
     read_alert(
         conn,
         "SELECT id, occurred_at, windows FROM stock_purchase_alerts \
-         WHERE notification_status = 'pending' ORDER BY occurred_at, id LIMIT 1",
+         WHERE superseded = 0 AND notification_status = 'pending' ORDER BY occurred_at, id LIMIT 1",
     )
 }
 
@@ -405,10 +418,22 @@ pub(crate) fn preserve_tighter_limits(current: &DbAccess, candidate: &DbAccess) 
             )
             .map_err(restore_error)?;
     }
+    let initial_entry_started_at: Option<String> = current
+        .query_row(
+            "SELECT initial_entry_started_at FROM stock_purchase_limit_monitor WHERE singleton = 1",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(restore_error)?;
     transaction
         .execute(
-            "UPDATE stock_purchase_limit_monitor SET evaluated_revision = -1",
-            [],
+            "UPDATE stock_purchase_limit_monitor SET evaluated_revision = -1,
+             initial_entry_started_at = CASE
+                 WHEN ?1 IS NOT NULL AND (initial_entry_started_at IS NULL
+                       OR julianday(?1) < julianday(initial_entry_started_at))
+                 THEN ?1 ELSE initial_entry_started_at END
+             WHERE singleton = 1",
+            [initial_entry_started_at],
         )
         .map_err(restore_error)?;
     transaction.commit().map_err(restore_error)
@@ -448,25 +473,166 @@ mod tests {
         Ok(())
     }
 
+    fn start_after_initial_entry(conn: &mut SqliteConnection) -> Result<()> {
+        conn.batch_execute(
+            "UPDATE stock_purchase_limit_monitor SET initial_entry_started_at = '2020-01-01T00:00:00Z'"
+        ).map_err(StorageError::from)?;
+        Ok(())
+    }
+
     fn insert_activity(
         conn: &mut SqliteConnection,
         id: &str,
         time: DateTime<Utc>,
         amount: i32,
     ) -> Result<()> {
+        insert_activity_recorded_at(conn, id, time, time, amount)
+    }
+
+    fn insert_activity_recorded_at(
+        conn: &mut SqliteConnection,
+        id: &str,
+        time: DateTime<Utc>,
+        recorded_at: DateTime<Utc>,
+        amount: i32,
+    ) -> Result<()> {
         diesel::sql_query(
             "INSERT INTO activities
              (id, account_id, asset_id, activity_type, activity_date, quantity, unit_price,
               amount, fee, currency, created_at, updated_at)
-             VALUES (?, 'first', 'stock', 'BUY', ?, '1', ?, ?, '0', 'RUB', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+             VALUES (?, 'first', 'stock', 'BUY', ?, '1', ?, ?, '0', 'RUB', ?, CURRENT_TIMESTAMP)",
         )
         .bind::<Text, _>(id)
         .bind::<Text, _>(timestamp(time))
         .bind::<Text, _>(amount.to_string())
         .bind::<Text, _>((-amount).to_string())
+        .bind::<Text, _>(timestamp(recorded_at))
         .execute(conn)
         .map_err(StorageError::from)?;
         Ok(())
+    }
+
+    #[test]
+    fn first_entry_window_uses_recorded_time_and_csv_purchases_are_always_excluded() {
+        for first_is_csv in [false, true] {
+            let dir = TempDir::new().unwrap();
+            let access = database(&dir);
+            let pool = access.create_pool().unwrap();
+            let mut conn = get_connection(&pool).unwrap();
+            seed_records(&mut conn).unwrap();
+            let start = "2026-12-03T08:30:00Z".parse::<DateTime<Utc>>().unwrap();
+            let end = start + TimeDelta::hours(24);
+
+            let rejected = conn.transaction::<_, StorageError, _>(|conn| {
+                insert_activity(conn, "rolled-back", start - TimeDelta::days(1), 400_000)?;
+                Err::<(), _>(diesel::result::Error::RollbackTransaction.into())
+            });
+            assert!(rejected.is_err());
+            assert!(monitor(&mut conn)
+                .unwrap()
+                .initial_entry_started_at
+                .is_none());
+
+            insert_activity_recorded_at(
+                &mut conn,
+                "first",
+                start - TimeDelta::days(2),
+                start,
+                400_000,
+            )
+            .unwrap();
+            if first_is_csv {
+                conn.batch_execute(
+                    "UPDATE activities SET source_system = 'CSV' WHERE id = 'first'",
+                )
+                .unwrap();
+            }
+            // The execution date can be after the initial window. Its entry time
+            // still excludes the purchase, even after the execution date arrives.
+            insert_activity_recorded_at(
+                &mut conn,
+                "first-day",
+                end,
+                end - TimeDelta::nanoseconds(1),
+                400_000,
+            )
+            .unwrap();
+
+            conn.batch_execute("DELETE FROM activities WHERE id = 'first'")
+                .unwrap();
+            drop(conn);
+            drop(pool);
+
+            let pool = access.create_pool().unwrap();
+            let mut conn = get_connection(&pool).unwrap();
+            let anchor = monitor(&mut conn).unwrap().initial_entry_started_at;
+            assert_eq!(anchor.as_deref(), Some(timestamp(start).as_str()));
+
+            insert_activity(&mut conn, "later-csv", end, 400_000).unwrap();
+            conn.batch_execute(
+                "UPDATE activities SET source_system = 'csv' WHERE id = 'later-csv'",
+            )
+            .unwrap();
+            evaluate_if_due(&mut conn, end).unwrap();
+            let status = load_status(&mut conn).unwrap();
+            assert!(status.limits.iter().all(|limit| limit.spent.is_zero()));
+            assert!(status.unread_alert.is_none());
+
+            insert_activity(&mut conn, "boundary", end, 25_001).unwrap();
+            evaluate_if_due(&mut conn, end).unwrap();
+            let status = load_status(&mut conn).unwrap();
+            assert_eq!(status.limits[0].spent, Decimal::from(25_001));
+            assert_eq!(status.unread_alert.unwrap().windows[0].hours, 24);
+        }
+    }
+
+    #[test]
+    fn updating_an_existing_profile_rebuilds_totals_and_suppresses_old_queued_alerts() {
+        let dir = TempDir::new().unwrap();
+        let access = database(&dir);
+        let conn = access.connect_rusqlite().unwrap();
+        conn.execute_batch(include_str!(
+            "../migrations/2026-12-06-000002_stock_purchase_initial_entry/down.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(
+            "DELETE FROM __diesel_schema_migrations WHERE version = '20261206000002';
+             UPDATE stock_purchase_limits SET spent = '400000', exceeded = 1;
+             INSERT INTO stock_purchase_alerts (id, occurred_at, windows)
+             VALUES ('old-warning', '2026-12-05T08:00:00Z', '[]');",
+        )
+        .unwrap();
+        drop(conn);
+
+        let pool = access.create_pool().unwrap();
+        let mut conn = get_connection(&pool).unwrap();
+        let start = "2026-12-05T08:00:00Z".parse::<DateTime<Utc>>().unwrap();
+        seed_records(&mut conn).unwrap();
+        insert_activity(&mut conn, "initial", start, 400_000).unwrap();
+        drop(conn);
+        drop(pool);
+
+        access.run_migrations().unwrap();
+        let pool = access.create_pool().unwrap();
+        let mut conn = get_connection(&pool).unwrap();
+        evaluate_if_due(&mut conn, start + TimeDelta::hours(2)).unwrap();
+        let status = load_status(&mut conn).unwrap();
+        assert!(status
+            .limits
+            .iter()
+            .all(|limit| !limit.exceeded && limit.spent.is_zero()));
+        assert!(status.unread_alert.is_none());
+        assert!(pending_notification(&mut conn, true).unwrap().is_none());
+        let marks = access
+            .connect_rusqlite()
+            .unwrap()
+            .query_row(
+                "SELECT superseded FROM stock_purchase_alerts WHERE id = 'old-warning'",
+                [],
+                |row| row.get::<_, i32>(0),
+            )
+            .unwrap();
+        assert_eq!(marks, 1);
     }
 
     #[tokio::test]
@@ -484,6 +650,7 @@ mod tests {
         writer
             .exec(move |conn| {
                 seed_records(conn)?;
+                start_after_initial_entry(conn)?;
                 let today = Utc::now();
                 insert_activity(conn, "commission", today, 24_900)?;
                 conn.batch_execute(
@@ -580,6 +747,7 @@ mod tests {
         let pool = database(&dir).create_pool().unwrap();
         let mut conn = get_connection(&pool).unwrap();
         seed_records(&mut conn).unwrap();
+        start_after_initial_entry(&mut conn).unwrap();
         let before_sleep = Utc::now() - TimeDelta::minutes(5);
         let old_purchase = before_sleep - TimeDelta::hours(24) + TimeDelta::minutes(1);
         insert_activity(&mut conn, "before-sleep", old_purchase, 26_000).unwrap();
@@ -615,6 +783,7 @@ mod tests {
         let pool = database(&dir).create_pool().unwrap();
         let mut conn = get_connection(&pool).unwrap();
         seed_records(&mut conn).unwrap();
+        start_after_initial_entry(&mut conn).unwrap();
         let now = "2026-12-05T21:15:00Z".parse::<DateTime<Utc>>().unwrap();
         let yesterday = now - TimeDelta::hours(24);
         let purchase = yesterday + TimeDelta::nanoseconds(1);
@@ -667,15 +836,22 @@ mod tests {
                     [],
                 )
                 .unwrap();
+            origin.connect_rusqlite().unwrap().execute(
+                "UPDATE stock_purchase_limit_monitor SET initial_entry_started_at = '2025-01-01T00:00:00Z'", [],
+            ).unwrap();
 
             let conn = backup.connect_rusqlite().unwrap();
             if legacy {
+                conn.execute_batch(include_str!(
+                    "../migrations/2026-12-06-000002_stock_purchase_initial_entry/down.sql"
+                ))
+                .unwrap();
                 conn.execute_batch(include_str!(
                     "../migrations/2026-12-06-000001_stock_purchase_limits/down.sql"
                 ))
                 .unwrap();
                 conn.execute(
-                    "DELETE FROM __diesel_schema_migrations WHERE version = '20261206000001'",
+                    "DELETE FROM __diesel_schema_migrations WHERE version IN ('20261206000001', '20261206000002')",
                     [],
                 )
                 .unwrap();
@@ -708,6 +884,14 @@ mod tests {
                 )
                 .unwrap()
             };
+            let saved_start: String = conn
+                .query_row(
+                    "SELECT initial_entry_started_at FROM stock_purchase_limit_monitor",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(saved_start, "2025-01-01T00:00:00Z");
             assert_eq!(limit(24), 1_500_000);
             assert_eq!(limit(168), if legacy { 12_500_000 } else { 10_000_000 });
             assert!(conn

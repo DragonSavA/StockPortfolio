@@ -45,27 +45,26 @@ import {
   isAssetMarkerActivity,
 } from "./asset-history-markers";
 import { RefreshQuotesConfirmDialog } from "./refresh-quotes-confirm-dialog";
+import { useMoexChartHistory } from "./use-moex-chart-history";
 
 const SHOW_ACTIVITY_MARKERS_STORAGE_KEY = "history-chart-show-activity-markers";
 
 interface AssetHistoryProps {
   marketPrice: number;
-  totalGainAmount: number;
-  totalGainPercent: number;
   currency: string;
   quoteHistory: Quote[];
   assetId: string;
+  canFetchMoexHistory?: boolean;
   averageCost?: number;
   className?: string;
 }
 
 const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
   marketPrice,
-  totalGainAmount,
-  totalGainPercent,
   currency,
   quoteHistory,
   assetId,
+  canFetchMoexHistory = false,
   averageCost,
   className,
 }) => {
@@ -88,33 +87,40 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
   }, [syncMarketDataMutation, assetId]);
 
   const [selectedIntervalCode, setSelectedIntervalCode] = useState<TimePeriod>("3M");
-  const [selectedIntervalDesc, setSelectedIntervalDesc] = useState<string>("past 3 months");
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: subMonths(new Date(), 3),
-    to: new Date(),
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+    const now = new Date();
+    return { from: subMonths(now, 3), to: now };
+  });
+  const selectedIntervalDesc = t("ui:interval." + selectedIntervalCode);
+  const activityDateFrom = dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : undefined;
+  const activityDateTo = dateRange?.to ? format(dateRange.to, "yyyy-MM-dd") : undefined;
+  const { quotes, isLoading: isHistoryLoading } = useMoexChartHistory({
+    assetId,
+    canFetch: canFetchMoexHistory,
+    period: selectedIntervalCode,
+    start: activityDateFrom,
+    end: activityDateTo,
+    storedQuotes: quoteHistory,
   });
 
   const filteredData: FilteredData[] = useMemo(() => {
-    if (!quoteHistory) return [];
-
-    // Sort quotes chronologically (oldest first) for proper chart display
-    const sortedQuotes = [...quoteHistory].sort(
+    const sortedQuotes = [...quotes].sort(
       (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     );
-
-    if (!dateRange?.from || !dateRange?.to || selectedIntervalCode === "ALL") {
-      return sortedQuotes.map((quote) => ({
-        timestamp: quote.timestamp,
-        totalValue: quote.close,
-        currency: quote.currency || currency,
-      }));
-    }
-
     return sortedQuotes
       .filter((quote) => {
-        const quoteDate = new Date(quote.timestamp);
+        if (selectedIntervalCode === "ALL") return true;
+        if (selectedIntervalCode === "1D" && dateRange?.from && dateRange?.to) {
+          const time = new Date(quote.timestamp);
+          return time >= dateRange.from && time <= dateRange.to;
+        }
+
+        // Daily bars are dated at midnight UTC. Compare calendar days to
+        // include the requested first day in every time zone.
+        const day = quote.timestamp.slice(0, 10);
         return (
-          dateRange.from && dateRange.to && quoteDate >= dateRange.from && quoteDate <= dateRange.to
+          (!activityDateFrom || day >= activityDateFrom) &&
+          (!activityDateTo || day <= activityDateTo)
         );
       })
       .map((quote) => ({
@@ -122,10 +128,8 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
         totalValue: quote.close,
         currency: quote.currency || currency,
       }));
-  }, [dateRange, quoteHistory, currency, selectedIntervalCode]);
+  }, [dateRange, activityDateFrom, activityDateTo, currency, quotes, selectedIntervalCode]);
 
-  const activityDateFrom = dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : undefined;
-  const activityDateTo = dateRange?.to ? format(dateRange.to, "yyyy-MM-dd") : undefined;
   const { data: markerActivities = [], isLoading: isMarkerActivitiesLoading } =
     useAssetMarkerActivities({
       assetId,
@@ -142,48 +146,19 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
     return markerActivities.filter((activity) => dateKey(activity) === selectedActivityDate);
   }, [selectedActivityDate, markerActivities]);
 
-  const { ganAmount, percentage, calculatedAt } = useMemo(() => {
-    const lastFilteredDate = filteredData.at(-1)?.timestamp;
-    const startValue = filteredData[0]?.totalValue;
-    const endValue = filteredData.at(-1)?.totalValue;
-    const isValidStartValue = typeof startValue === "number" && startValue !== 0;
-
-    if (selectedIntervalCode === "ALL") {
-      if (typeof startValue === "number" && typeof endValue === "number") {
-        return {
-          ganAmount: endValue - startValue,
-          percentage: isValidStartValue ? (endValue - startValue) / startValue : null,
-          calculatedAt: lastFilteredDate,
-        };
-      }
-
-      const lastQuoteDate =
-        quoteHistory.length > 0 ? quoteHistory[quoteHistory.length - 1].timestamp : undefined;
-      return {
-        ganAmount: totalGainAmount,
-        percentage: totalGainPercent,
-        calculatedAt: lastQuoteDate,
-      };
-    }
-
-    return {
-      ganAmount:
-        typeof startValue === "number" && typeof endValue === "number" ? endValue - startValue : 0,
-      percentage:
-        isValidStartValue && typeof endValue === "number"
-          ? (endValue - startValue) / startValue
-          : null,
-      calculatedAt: lastFilteredDate,
-    };
-  }, [filteredData, selectedIntervalCode, quoteHistory, totalGainAmount, totalGainPercent]);
+  const firstQuote = filteredData[0];
+  const lastQuote = filteredData.at(-1);
+  const hasChart = filteredData.length > 1;
+  const gainAmount = (lastQuote?.totalValue ?? 0) - (firstQuote?.totalValue ?? 0);
+  const percentage = firstQuote?.totalValue ? gainAmount / firstQuote.totalValue : null;
+  const calculatedAt = lastQuote?.timestamp;
 
   const handleIntervalSelect = (
     code: TimePeriod,
-    description: string,
+    _description: string,
     range: DateRange | undefined,
   ) => {
     setSelectedIntervalCode(code);
-    setSelectedIntervalDesc(description);
     setDateRange(range);
   };
 
@@ -206,14 +181,33 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
                     isHidden={isBalanceHidden}
                   />
                 </p>
-                <p className={`text-sm ${ganAmount > 0 ? "text-gain" : "text-loss"}`}>
-                  <AmountDisplay value={ganAmount} currency={currency} isHidden={isBalanceHidden} />{" "}
-                  (
-                  {percentage == null
-                    ? t("asset:historyCard.na")
-                    : numberFormatting.formatPercent(percentage)}
-                  ) {selectedIntervalDesc}
-                </p>
+                {!isHistoryLoading && (
+                  <p
+                    className={cn(
+                      "text-sm",
+                      hasChart
+                        ? gainAmount >= 0
+                          ? "text-gain"
+                          : "text-loss"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {hasChart && (
+                      <>
+                        <AmountDisplay
+                          value={gainAmount}
+                          currency={currency}
+                          isHidden={isBalanceHidden}
+                        />{" "}
+                      </>
+                    )}
+                    (
+                    {hasChart && percentage != null
+                      ? numberFormatting.formatPercent(percentage)
+                      : t("asset:historyCard.na")}
+                    ) {selectedIntervalDesc}
+                  </p>
+                )}
               </HoverCardTrigger>
               <HoverCardContent align="start" className="w-80 shadow-none">
                 <div className="flex flex-col space-y-4">
@@ -279,20 +273,32 @@ const AssetHistoryCard: React.FC<AssetHistoryProps> = ({
           </div>
         </CardHeader>
         <CardContent className="relative flex-1 p-0">
-          <HistoryChart
-            data={chartData}
-            activityMarkers={activityMarkers}
-            averageCost={showActivityMarkers && !isBalanceHidden ? averageCost : undefined}
-            onActivityMarkerClick={(marker) => {
-              setSelectedActivityDate(dateKey(marker.point));
-              setIsActivitySheetOpen(true);
-            }}
-          />
+          {isHistoryLoading ? (
+            <div
+              className="text-muted-foreground flex min-h-87.5 flex-col items-center justify-center gap-2 pb-10 text-sm"
+              role="status"
+            >
+              <Spinner className="size-6" aria-hidden="true" />
+              <span>{t("stock-portfolio:chart.loading")}</span>
+            </div>
+          ) : hasChart ? (
+            <HistoryChart
+              data={chartData}
+              activityMarkers={activityMarkers}
+              averageCost={showActivityMarkers && !isBalanceHidden ? averageCost : undefined}
+              onActivityMarkerClick={(marker) => {
+                setSelectedActivityDate(dateKey(marker.point));
+                setIsActivitySheetOpen(true);
+              }}
+            />
+          ) : (
+            <div className="min-h-87.5" />
+          )}
           <IntervalSelector
             onIntervalSelect={handleIntervalSelect}
             className="absolute bottom-2 left-1/2 -translate-x-1/2 transform"
             isLoading={syncMarketDataMutation.isPending}
-            defaultValue="3M"
+            value={selectedIntervalCode}
           />
         </CardContent>
       </Card>

@@ -120,7 +120,8 @@
     "import_from_csv": "Импортировать CSV",
     "transfer_holdings": "Перенести позиции",
     "add_activities": "Добавить операции",
-    "investments": "Инвестиции"
+    "investments": "Инвестиции",
+    "connect_account": "Подключить счёт"
   },
   "view_controls": {
     "status": "Статус",
@@ -1030,5 +1031,26 @@
     "all_types_group": "Все типы операций",
     "expand_all_types": "Показать все типы операций",
     "collapse": "Свернуть"
+  },
+  "table_type": "Тип",
+  "table_date": "Дата",
+  "table_symbol": "Тикер",
+  "table_quantity": "Количество",
+  "table_price_amount": "Цена / сумма",
+  "table_fee": "Комиссия",
+  "table_total": "Итого",
+  "table_balance": "Остаток",
+  "table_account": "Счёт",
+  "table_currency": "Валюта",
+  "table_comment": "Комментарий",
+  "table_actions": "Действия",
+  "table_toggle_columns": "Настроить столбцы",
+  "detail": {
+    "contracts": "Контракты",
+    "needs_review": "Требует проверки"
+  },
+  "date_list": {
+    "contracts": "контр.",
+    "shares": "шт."
   }
 }

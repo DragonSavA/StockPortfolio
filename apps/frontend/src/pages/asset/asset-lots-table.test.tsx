@@ -1,3 +1,7 @@
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import ruAsset from "@/i18n/locales/ru/asset.json";
+import ruHoldings from "@/i18n/locales/ru/holdings.json";
 import { fireEvent, render, screen } from "@/test/render";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -252,4 +256,19 @@ describe("AssetLotsTable", () => {
       else process.env.TZ = originalTimezone;
     }
   });
+});
+
+it("localizes the positions tab and its expanded purchase lots", async () => {
+  const language = createInstance();
+  await language.init({ lng: "ru", resources: { ru: { asset: ruAsset, holdings: ruHoldings } } });
+  render(
+    <I18nextProvider i18n={language}>
+      <AssetLotsTable lots={[usdLot]} currency="USD" marketPrice={10.1} />
+    </I18nextProvider>,
+  );
+  expect(screen.getByText("Партии по счетам")).toBeVisible();
+  expect(screen.getAllByText(/1 партия/).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Развернуть всё" }));
+  expect(screen.getByRole("columnheader", { name: "Себестоимость за единицу" })).toBeVisible();
+  expect(screen.getByRole("columnheader", { name: "Прибыль/убыток" })).toBeVisible();
 });

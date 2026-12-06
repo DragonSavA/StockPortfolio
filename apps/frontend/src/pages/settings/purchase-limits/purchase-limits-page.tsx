@@ -104,7 +104,8 @@ export default function PurchaseLimitsPage() {
       <SettingsHeader heading={t("stock-portfolio:purchaseLimits.title")} />
       <Separator />
       <p className="text-muted-foreground text-sm">
-        {t("stock-portfolio:purchaseLimits.description")}
+        {t("stock-portfolio:purchaseLimits.description")}{" "}
+        {t("stock-portfolio:purchaseLimits.initialEntryExclusions")}
       </p>
       {isPending && <Spinner />}
       {isError && (

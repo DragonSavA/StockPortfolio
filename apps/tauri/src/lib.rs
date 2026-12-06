@@ -515,6 +515,8 @@ pub fn run() {
             commands::market_data::update_quote,
             commands::market_data::delete_quote,
             commands::market_data::get_quote_history,
+            #[cfg(target_os = "windows")]
+            commands::market_data::fetch_moex_chart_history,
             commands::market_data::get_latest_quotes,
             commands::market_data::get_market_data_providers,
             commands::market_data::check_quotes_import,

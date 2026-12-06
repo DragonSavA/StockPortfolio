@@ -1,3 +1,6 @@
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import ruActivity from "@/i18n/locales/ru/activity.json";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -366,4 +369,42 @@ describe("income in the Price/Amount slot", () => {
 
     expect(screen.getByText("Price").parentElement).toHaveTextContent("$42.50");
   });
+});
+
+it("localizes the regular activity table headings in Russian", async () => {
+  const language = createInstance();
+  await language.init({ lng: "ru", resources: { ru: { activity: ruActivity } } });
+  const visibilityKey = "activity-table-column-visibility";
+  localStorage.setItem(visibilityKey, JSON.stringify({ accountId: true, currency: true }));
+  try {
+    render(
+      <I18nextProvider i18n={language}>
+        <MemoryRouter>
+          <ActivityTable
+            activities={[trade("buy", "100", "2026-10-14T17:25:00Z")]}
+            isLoading={false}
+            sorting={[{ id: "date", desc: true }]}
+            onSortingChange={vi.fn()}
+            handleEdit={vi.fn()}
+            handleDelete={vi.fn()}
+          />
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+    for (const name of [
+      "Тикер",
+      "Дата",
+      "Тип",
+      "Количество",
+      "Цена / сумма",
+      "Комиссия",
+      "Итого",
+      "Счёт",
+      "Валюта",
+    ]) {
+      expect(screen.getByRole("columnheader", { name })).toBeVisible();
+    }
+  } finally {
+    localStorage.removeItem(visibilityKey);
+  }
 });

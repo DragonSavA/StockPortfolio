@@ -308,3 +308,4 @@ export {
   acknowledgeStockPurchaseAlert,
 } from "./purchase-limits";
 export { listenPurchaseLimitsChanged } from "./events";
+export { fetchMoexChartHistory } from "./chart-history";

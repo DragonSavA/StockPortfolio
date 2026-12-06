@@ -569,15 +569,16 @@ export { downloadCloudBackup, previewCloudBackupRestore } from "./cloud-backups"
 
 export type { PurchaseLimit, PurchaseLimitStatus, PurchaseWindowHours } from "../types";
 
-// Stock purchase limits are available on the Windows desktop build.
+// These Stock Portfolio commands are available only in the Windows desktop build.
 function stockPortfolioOnly(): Promise<never> {
-  return Promise.reject(new Error("Stock purchase limits require Stock Portfolio for Windows"));
+  return Promise.reject(new Error("This command requires Stock Portfolio for Windows"));
 }
 
 export {
   stockPortfolioOnly as getStockPurchaseLimits,
   stockPortfolioOnly as lowerStockPurchaseLimit,
   stockPortfolioOnly as acknowledgeStockPurchaseAlert,
+  stockPortfolioOnly as fetchMoexChartHistory,
 };
 export function listenPurchaseLimitsChanged(): Promise<() => void> {
   return Promise.resolve(() => undefined);

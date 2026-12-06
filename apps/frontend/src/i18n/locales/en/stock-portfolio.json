@@ -39,6 +39,10 @@
       "threeDays": "Last 3 days",
       "week": "Last 7 days",
       "month": "Last 30 days"
-    }
+    },
+    "initialEntryExclusions": "CSV purchases and entries saved in the first 24 hours of initial setup are excluded."
+  },
+  "chart": {
+    "loading": "Loading data…"
   }
 }

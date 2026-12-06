@@ -209,6 +209,33 @@ pub async fn get_quote_history(symbol: String, state: ProfileAccess) -> Result<V
         .map_err(|e| e.to_string())
 }
 
+/// On-demand chart history. The provider result is for display only.
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn fetch_moex_chart_history(
+    asset_id: String,
+    start: chrono::NaiveDate,
+    end: chrono::NaiveDate,
+    state: ProfileAccess,
+) -> Result<Vec<Quote>, String> {
+    use wealthfolio_core::assets::QuoteMode;
+
+    let context = state.context()?;
+    let asset = context.asset_service().get_asset_by_id(&asset_id)?;
+    if start > end
+        || asset.quote_mode != QuoteMode::Market
+        || !asset.is_equity_like()
+        || asset.instrument_exchange_mic.as_deref() != Some("MISX")
+    {
+        return Ok(Vec::new());
+    }
+
+    Ok(context
+        .quote_service()
+        .fetch_quotes_from_provider(&asset_id, start, end)
+        .await?)
+}
+
 #[tauri::command]
 pub async fn get_latest_quotes(
     asset_ids: Vec<String>,

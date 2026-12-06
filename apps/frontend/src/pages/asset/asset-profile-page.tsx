@@ -1215,8 +1215,6 @@ export const AssetProfilePage = () => {
                 assetId={assetId}
                 currency={quote?.currency ?? profile?.currency ?? baseCurrency}
                 marketPrice={quote?.close ?? 0}
-                totalGainAmount={0}
-                totalGainPercent={0}
                 quoteHistory={quoteHistory ?? []}
                 className="w-full"
               />
@@ -1747,9 +1745,10 @@ export const AssetProfilePage = () => {
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}
-                  totalGainAmount={profile.totalGainAmount}
-                  totalGainPercent={profile.totalGainPercent}
                   quoteHistory={quoteHistory ?? []}
+                  canFetchMoexHistory={
+                    !isManualPricingMode && assetProfile?.instrumentExchangeMic === "MISX"
+                  }
                   averageCost={
                     symbolHolding && symbolHolding.numShares > 0
                       ? (symbolHolding.averagePrice ?? undefined)
@@ -1783,9 +1782,10 @@ export const AssetProfilePage = () => {
                   assetId={profile.id ?? ""}
                   currency={profile.currency ?? baseCurrency}
                   marketPrice={profile.marketPrice}
-                  totalGainAmount={profile.totalGainAmount}
-                  totalGainPercent={profile.totalGainPercent}
                   quoteHistory={quoteHistory ?? []}
+                  canFetchMoexHistory={
+                    !isManualPricingMode && assetProfile?.instrumentExchangeMic === "MISX"
+                  }
                   averageCost={
                     symbolHolding && symbolHolding.numShares > 0
                       ? (symbolHolding.averagePrice ?? undefined)
