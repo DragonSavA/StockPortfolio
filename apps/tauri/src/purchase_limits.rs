@@ -85,12 +85,20 @@ fn notify_windows(app_id: &str, id: &str) -> windows::core::Result<()> {
     // WinRT is initialized on this blocking worker thread for the call's lifetime.
     struct Apartment;
     impl Drop for Apartment {
+        #[allow(unsafe_code, reason = "Closing the WinRT apartment requires FFI")]
         fn drop(&mut self) {
+            // SAFETY: The guard is created after successful initialization and
+            // dropped on the same thread, after all WinRT objects.
             unsafe { RoUninitialize() };
         }
     }
-    unsafe { RoInitialize(RO_INIT_MULTITHREADED)? };
-    let _apartment = Apartment;
+    #[allow(unsafe_code, reason = "Opening the WinRT apartment requires FFI")]
+    let _apartment = unsafe {
+        // SAFETY: The guard balances every successful initialization on this
+        // thread, including when its multithreaded apartment already exists.
+        RoInitialize(RO_INIT_MULTITHREADED)?;
+        Apartment
+    };
 
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(
@@ -102,5 +110,6 @@ fn notify_windows(app_id: &str, id: &str) -> windows::core::Result<()> {
     let tag: String = id.chars().take(16).collect();
     toast.SetTag(&HSTRING::from(tag))?;
     toast.SetGroup(&HSTRING::from("purchase-limits"))?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?.Show(&toast)
+    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?;
+    notifier.Show(&toast)
 }

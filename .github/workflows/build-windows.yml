@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -33,10 +33,10 @@ jobs:
         run: rustup toolchain install --profile minimal --target x86_64-pc-windows-msvc --no-self-update
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -59,7 +59,7 @@ jobs:
         run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
 
       - name: Upload the installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: stock-portfolio-windows-x64
           path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
