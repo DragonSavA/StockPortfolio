@@ -5,10 +5,6 @@ use chrono::Utc;
 use tauri::{AppHandle, Manager};
 use tokio::time::{interval, MissedTickBehavior};
 use wealthfolio_core::purchase_limits::PurchaseLimitStatus;
-use windows::core::HSTRING;
-use windows::Data::Xml::Dom::XmlDocument;
-use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
-use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 
 use crate::context::ServiceContext;
 
@@ -82,34 +78,12 @@ fn reveal_warning(handle: &AppHandle) {
 }
 
 fn notify_windows(app_id: &str, id: &str) -> windows::core::Result<()> {
-    // WinRT is initialized on this blocking worker thread for the call's lifetime.
-    struct Apartment;
-    impl Drop for Apartment {
-        #[allow(unsafe_code, reason = "Closing the WinRT apartment requires FFI")]
-        fn drop(&mut self) {
-            // SAFETY: The guard is created after successful initialization and
-            // dropped on the same thread, after all WinRT objects.
-            unsafe { RoUninitialize() };
-        }
-    }
-    #[allow(unsafe_code, reason = "Opening the WinRT apartment requires FFI")]
-    let _apartment = unsafe {
-        // SAFETY: The guard balances every successful initialization on this
-        // thread, including when its multithreaded apartment already exists.
-        RoInitialize(RO_INIT_MULTITHREADED)?;
-        Apartment
-    };
-
-    let xml = XmlDocument::new()?;
-    xml.LoadXml(&HSTRING::from(
-        r#"<toast><visual><binding template="ToastGeneric"><text>Превышен лимит покупок</text><text>Суммы и периоды указаны в Stock Portfolio.</text></binding></visual></toast>"#,
-    ))?;
-    let toast = ToastNotification::CreateToastNotification(&xml)?;
-    // Windows replaces the notification with the same tag if the process
-    // stopped after Show() but before recording the result in SQLite.
     let tag: String = id.chars().take(16).collect();
-    toast.SetTag(&HSTRING::from(tag))?;
-    toast.SetGroup(&HSTRING::from("purchase-limits"))?;
-    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?;
-    notifier.Show(&toast)
+    crate::windows_toast::show(
+        app_id,
+        "purchase-limits",
+        &tag,
+        "Превышен лимит покупок",
+        "Суммы и периоды указаны в Stock Portfolio.",
+    )
 }

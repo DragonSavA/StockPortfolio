@@ -57,12 +57,12 @@ export default function GeneralSettingsPage() {
           <div className="pt-6">
             <DatabaseEncryptionSettings />
           </div>
-          {!isMobile && (
-            <div className="pt-6">
-              <AutoUpdateSettings />
-            </div>
-          )}
         </>
+      )}
+      {!isMobile && (
+        <div className="pt-6">
+          <AutoUpdateSettings />
+        </div>
       )}
     </div>
   );

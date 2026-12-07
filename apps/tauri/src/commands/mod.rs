@@ -33,6 +33,8 @@ pub mod purchase_limits;
 pub mod secrets;
 pub mod settings;
 pub mod spending;
+#[cfg(target_os = "windows")]
+pub mod stock_market;
 #[cfg(feature = "device-sync")]
 pub mod sync_crypto;
 pub mod taxonomy;

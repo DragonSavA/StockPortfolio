@@ -580,7 +580,11 @@ export {
   stockPortfolioOnly as lowerStockPurchaseLimit,
   stockPortfolioOnly as acknowledgeStockPurchaseAlert,
   stockPortfolioOnly as fetchMoexChartHistory,
+  stockPortfolioOnly as getStockMarketStatus,
+  stockPortfolioOnly as refreshStockMarket,
+  stockPortfolioOnly as saveStockMarketSettings,
 };
 export function listenPurchaseLimitsChanged(): Promise<() => void> {
   return Promise.resolve(() => undefined);
 }
+export const listenStockMarketChanged = listenPurchaseLimitsChanged;

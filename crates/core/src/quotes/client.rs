@@ -35,6 +35,7 @@ use crate::quotes::constants::*;
 use crate::quotes::model::SymbolSearchResult;
 use crate::quotes::Quote;
 use crate::secrets::SecretStore;
+use wealthfolio_market_data::provider::moex::MoexPriceReference;
 
 use wealthfolio_market_data::{
     mic_to_currency, mic_to_exchange_name, yahoo_equity_provider_symbol_to_canonical,
@@ -453,6 +454,38 @@ impl MarketDataClient {
             .map_err(MarketDataClientError::from)?;
 
         Ok(Self::convert_quote(market_quote, &asset.id))
+    }
+
+    pub(super) fn uses_moex_listing(asset: &Asset) -> bool {
+        asset.instrument_exchange_mic.as_deref() == Some("MISX")
+            && asset.instrument_type == Some(InstrumentType::Equity)
+            && asset
+                .preferred_provider()
+                .is_none_or(|provider| provider == "MOEX")
+    }
+
+    pub(super) fn moex_retry_after(&self) -> Option<i64> {
+        self.registry
+            .providers()
+            .iter()
+            .find(|provider| provider.id() == "MOEX")?
+            .retry_after()
+    }
+
+    pub(super) async fn fetch_moex_latest(
+        &self,
+        asset: &Asset,
+    ) -> Result<Option<(Quote, Option<MoexPriceReference>)>> {
+        if !Self::uses_moex_listing(asset) {
+            return Ok(None);
+        }
+        let context = self.build_quote_context(asset)?;
+        let latest = self
+            .registry
+            .fetch_moex_latest(&context)
+            .await
+            .map_err(MarketDataClientError::from)?;
+        Ok(latest.map(|(quote, reference)| (Self::convert_quote(quote, &asset.id), reference)))
     }
 
     /// Build a QuoteContext from an Asset.

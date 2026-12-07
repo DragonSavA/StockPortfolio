@@ -3,6 +3,7 @@ name: Build Windows Installer
 on:
   push:
     branches: ["**"]
+    tags: ["v*.*.*"]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,8 @@ jobs:
     timeout-minutes: 75
     env:
       CARGO_INCREMENTAL: 0
+    outputs:
+      release_version: ${{ steps.release.outputs.version }}
 
     steps:
       - name: Checkout repository
@@ -30,7 +33,9 @@ jobs:
         run: perl -v
 
       - name: Install the pinned Rust toolchain and Windows target
-        run: rustup toolchain install --profile minimal --target x86_64-pc-windows-msvc --no-self-update
+        run:
+          rustup toolchain install --profile minimal --target x86_64-pc-windows-msvc
+          --no-self-update
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v5
@@ -47,7 +52,9 @@ jobs:
           key: stock-portfolio-windows-x64
 
       - name: Verify the MOEX provider and TLS policy
-        run: cargo test --locked --target x86_64-pc-windows-msvc -p wealthfolio-market-data --lib provider::moex
+        run:
+          cargo test --locked --target x86_64-pc-windows-msvc -p wealthfolio-market-data --lib
+          provider::moex
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -55,13 +62,65 @@ jobs:
       - name: Build package declarations
         run: pnpm build:types
 
+      - name: Set the fork version and updater configuration
+        id: release
+        env:
+          STOCK_PORTFOLIO_UPDATER_PUBLIC_KEY: ${{ vars.STOCK_PORTFOLIO_UPDATER_PUBLIC_KEY }}
+        run:
+          node scripts/stock-portfolio-release.mjs configure
+          "$env:RUNNER_TEMP/stock-portfolio-tauri.json"
+
       - name: Build the NSIS installer
-        run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+        env:
+          TAURI_SIGNING_PRIVATE_KEY:
+            ${{ steps.release.outputs.version != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+            ${{ steps.release.outputs.version != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ||
+            '' }}
+        run:
+          pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config
+          "$env:RUNNER_TEMP/stock-portfolio-tauri.json" -- --locked
+
+      - name: Write the signed release manifest
+        if: steps.release.outputs.version != ''
+        run:
+          node scripts/stock-portfolio-release.mjs manifest
+          target/x86_64-pc-windows-msvc/release/bundle/nsis
 
       - name: Upload the installer
         uses: actions/upload-artifact@v6
         with:
           name: stock-portfolio-windows-x64
-          path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          path: |
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/latest.json
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    if: github.repository == 'DragonSavA/wealthfolio' && needs.build.outputs.release_version != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: stock-portfolio-windows-x64
+          path: release
+      - name: Publish the release with its update metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ needs.build.outputs.release_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" release/*.exe release/*.exe.sig release/latest.json \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --generate-notes \
+            --title "Stock Portfolio $RELEASE_VERSION" \
+            --notes 'Скачайте x64-установщик `.exe` из вложений и запустите его. При первом запуске выберите оформление и добавьте брокерский счёт. Обновления доступны через **Настройки → О программе**. [Руководство](https://github.com/DragonSavA/wealthfolio#stock-portfolio)'

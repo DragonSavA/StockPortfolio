@@ -48,6 +48,7 @@ pub mod portfolios;
 pub mod purchase_limits;
 pub mod settings;
 pub mod spending;
+pub mod stock_market;
 pub mod sync;
 pub mod taxonomies;
 

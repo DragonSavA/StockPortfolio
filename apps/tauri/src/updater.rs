@@ -161,7 +161,12 @@ fn extract_screenshots(raw_json: &serde_json::Value) -> Option<Vec<String>> {
 }
 
 pub(super) fn is_configured(app_handle: &AppHandle) -> bool {
-    app_handle.config().plugins.0.contains_key("updater")
+    app_handle
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .is_some_and(serde_json::Value::is_object)
 }
 
 /// Check for updates and return update info if available.
@@ -240,7 +245,16 @@ pub async fn install_update(app_handle: AppHandle) -> Result<(), String> {
 
     info!("Starting update download and installation");
 
-    let update = match app_handle.updater_builder().build() {
+    let updater = app_handle.updater_builder();
+    #[cfg(target_os = "windows")]
+    let updater = {
+        let exiting = app_handle.clone();
+        updater.on_before_exit(move || {
+            crate::profiles::release_for_exit(&exiting);
+            exiting.cleanup_before_exit();
+        })
+    };
+    let update = match updater.build() {
         Ok(updater) => match updater.check().await {
             Ok(Some(update)) => update,
             Ok(None) => return Err("No update available.".to_string()),

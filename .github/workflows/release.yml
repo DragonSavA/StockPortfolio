@@ -8,6 +8,7 @@ on:
 
 jobs:
   release:
+    if: github.repository == 'wealthfolio/wealthfolio'
     permissions:
       contents: write
       # Windows Authenticode signing authenticates to Azure Artifact Signing with OIDC.

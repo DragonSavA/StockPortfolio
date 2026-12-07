@@ -33,6 +33,7 @@ use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 use urlencoding::encode;
 
@@ -357,13 +358,13 @@ fn latest_quote_from_tables(
     securities: &IssTable,
     marketdata: &IssTable,
     currency_hint: Option<&str>,
-) -> Option<Quote> {
+) -> Option<(Quote, Option<MoexPriceReference>)> {
     let board_info: HashMap<String, IssRow<'_>> = securities
         .rows()
         .filter_map(|row| Some((row.board()?.to_uppercase(), row)))
         .collect();
 
-    let mut best: Option<((u8, usize), Quote)> = None;
+    let mut best: Option<_> = None;
     for row in marketdata.rows() {
         let Some(board) = row.board() else {
             continue;
@@ -376,13 +377,12 @@ fn latest_quote_from_tables(
             continue;
         };
 
-        let live = row.decimal("LAST").or_else(|| row.decimal("LCURRENTPRICE"));
+        let last = row.decimal("LAST").filter(|p| *p > Decimal::ZERO);
+        let live = last.or_else(|| row.decimal("LCURRENTPRICE"));
+        let exchange_time = row.text("SYSTIME").and_then(moscow_datetime_utc);
         let quote = match live.filter(|price| *price > Decimal::ZERO) {
             Some(close) => Quote {
-                timestamp: row
-                    .text("SYSTIME")
-                    .and_then(moscow_datetime_utc)
-                    .unwrap_or_else(Utc::now),
+                timestamp: exchange_time.unwrap_or_else(Utc::now),
                 open: row.decimal("OPEN"),
                 high: row.decimal("HIGH"),
                 low: row.decimal("LOW"),
@@ -415,10 +415,46 @@ fn latest_quote_from_tables(
         };
 
         if best.as_ref().is_none_or(|(existing, _)| rank < *existing) {
-            best = Some((rank, quote));
+            let reference = live.zip(exchange_time).and_then(|(price, timestamp)| {
+                let timestamp_date = timestamp.with_timezone(&moscow()).date_naive();
+                let trade_date = row.date("TRADEDATE").unwrap_or(timestamp_date);
+                let prev_date = security.date("PREVDATE")?;
+                let prev_close = security.decimal("PREVPRICE")?;
+                (price > Decimal::ZERO
+                    && prev_close > Decimal::ZERO
+                    && prev_date < trade_date
+                    && trade_date == timestamp_date)
+                    .then(|| MoexPriceReference {
+                        board: board.to_string(),
+                        prev_close,
+                        prev_date,
+                        trade_date,
+                        exchange_time: timestamp,
+                        received_at: Utc::now(),
+                        price,
+                        source: if last.is_some() {
+                            "LAST"
+                        } else {
+                            "LCURRENTPRICE"
+                        },
+                    })
+            });
+            best = Some((rank, (quote, reference)));
         }
     }
     best.map(|(_, quote)| quote)
+}
+
+#[derive(Debug, Clone)]
+pub struct MoexPriceReference {
+    pub board: String,
+    pub prev_close: Decimal,
+    pub prev_date: NaiveDate,
+    pub trade_date: NaiveDate,
+    pub exchange_time: DateTime<Utc>,
+    pub received_at: DateTime<Utc>,
+    pub price: Decimal,
+    pub source: &'static str,
 }
 
 /// Map an ISS security `type` to Wealthfolio's search asset types.
@@ -559,6 +595,7 @@ fn currency_hint(context: &QuoteContext) -> Option<String> {
 pub struct MoexProvider {
     client: Result<Client, reqwest::Error>,
     request_limiter: RateLimiter,
+    blocked_until: AtomicI64,
 }
 
 impl Default for MoexProvider {
@@ -583,6 +620,7 @@ impl MoexProvider {
         Self {
             client,
             request_limiter,
+            blocked_until: AtomicI64::new(0),
         }
     }
 
@@ -597,8 +635,22 @@ impl MoexProvider {
         let url = tls::url(path_and_query)?;
         let provider_id: ProviderId = Cow::Borrowed(PROVIDER_ID);
         self.request_limiter.acquire(&provider_id).await;
+        if self.blocked_until.load(Ordering::Relaxed) > Utc::now().timestamp() {
+            return Err(MarketDataError::RateLimited {
+                provider: PROVIDER_ID.to_string(),
+            });
+        }
         let response = client.get(url).send().await.map_err(tls::request_error)?;
         if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            let now = Utc::now();
+            let header = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok());
+            self.blocked_until.fetch_max(
+                now.timestamp() + retry_after_seconds(header, now),
+                Ordering::Relaxed,
+            );
             return Err(MarketDataError::RateLimited {
                 provider: PROVIDER_ID.to_string(),
             });
@@ -622,6 +674,19 @@ impl MoexProvider {
             }
         })
     }
+}
+
+fn retry_after_seconds(header: Option<&str>, now: DateTime<Utc>) -> i64 {
+    header
+        .and_then(|value| {
+            value.parse::<i64>().ok().or_else(|| {
+                DateTime::parse_from_rfc2822(value)
+                    .ok()
+                    .map(|date| date.timestamp() - now.timestamp())
+            })
+        })
+        .unwrap_or(60)
+        .clamp(5, 86_400)
 }
 
 #[async_trait]
@@ -654,18 +719,33 @@ impl MarketDataProvider for MoexProvider {
         }
     }
 
+    fn retry_after(&self) -> Option<i64> {
+        let deadline = self.blocked_until.load(Ordering::Relaxed);
+        (deadline > Utc::now().timestamp()).then_some(deadline)
+    }
+
     async fn get_latest_quote(
         &self,
         context: &QuoteContext,
         instrument: ProviderInstrument,
     ) -> Result<Quote, MarketDataError> {
+        self.get_latest_quote_with_reference(context, instrument)
+            .await
+            .map(|(quote, _)| quote)
+    }
+
+    async fn get_latest_quote_with_reference(
+        &self,
+        context: &QuoteContext,
+        instrument: ProviderInstrument,
+    ) -> Result<(Quote, Option<MoexPriceReference>), MarketDataError> {
         let secid = secid_from_instrument(&instrument)?;
         let response = self
             .get_json(&format!(
                 "engines/stock/markets/shares/securities/{}.json?iss.meta=off\
                  &iss.only=securities,marketdata\
                  &securities.columns=SECID,BOARDID,PREVPRICE,PREVDATE,CURRENCYID\
-                 &marketdata.columns=SECID,BOARDID,LAST,LCURRENTPRICE,OPEN,HIGH,LOW,VOLTODAY,SYSTIME",
+                 &marketdata.columns=SECID,BOARDID,LAST,LCURRENTPRICE,OPEN,HIGH,LOW,VOLTODAY,SYSTIME,TRADEDATE",
                 encode(&secid)
             ))
             .await?;
@@ -1065,7 +1145,7 @@ mod tests {
                          ["AFLT","TQBR",32.85,32.83,33.01,33.05,32.52,7821500,"2026-09-24 19:27:44"]]}
             }"#,
         );
-        let quote = latest_quote_from_tables(
+        let (quote, reference) = latest_quote_from_tables(
             &response["securities"],
             &response["marketdata"],
             Some("RUB"),
@@ -1074,6 +1154,10 @@ mod tests {
         assert_eq!(quote.close, Decimal::from_str("32.85").unwrap());
         assert_eq!(quote.currency, "RUB");
         assert_eq!(quote.volume, Some(Decimal::from(7_821_500)));
+        let reference = reference.unwrap();
+        assert_eq!(reference.board, "TQBR");
+        assert_eq!(reference.source, "LAST");
+        assert_eq!(reference.prev_close, Decimal::from_str("33.01").unwrap());
         assert_eq!(
             quote.timestamp,
             Utc.with_ymd_and_hms(2026, 9, 24, 16, 27, 44).unwrap()
@@ -1090,14 +1174,27 @@ mod tests {
                 "data": [["SBER","TQBR",null,null,"2026-09-24 06:50:00"]]}
             }"#,
         );
-        let quote =
+        let (quote, reference) =
             latest_quote_from_tables(&response["securities"], &response["marketdata"], None)
                 .unwrap();
+        assert!(reference.is_none());
         assert_eq!(quote.close, Decimal::from_str("301.5").unwrap());
         assert_eq!(
             quote.timestamp,
             Utc.with_ymd_and_hms(2026, 9, 23, 15, 50, 0).unwrap()
         );
+    }
+
+    #[test]
+    fn retry_after_accepts_seconds_and_http_date() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 7, 11, 0, 0).unwrap();
+        assert_eq!(retry_after_seconds(Some("120"), now), 120);
+        assert_eq!(
+            retry_after_seconds(Some("Mon, 07 Dec 2026 11:00:30 GMT"), now),
+            30
+        );
+        assert_eq!(retry_after_seconds(Some("invalid"), now), 60);
+        assert_eq!(retry_after_seconds(Some("90000"), now), 86400);
     }
 
     #[test]

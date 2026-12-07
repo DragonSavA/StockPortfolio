@@ -13,7 +13,8 @@
     "tagline": "Local portfolio tracking for Moscow Exchange stocks.",
     "credit": "Developed by DragonSavA with Codex",
     "repository": "Project on GitHub",
-    "upstream": "Based on Wealthfolio"
+    "upstream": "Based on Wealthfolio",
+    "releases": "Releases"
   },
   "purchaseLimits": {
     "title": "Purchase limits",
@@ -44,5 +45,30 @@
   },
   "chart": {
     "loading": "Loading data…"
+  },
+  "market": {
+    "title": "Quotes and alerts",
+    "subtitle": "Refresh interval and Moscow Exchange price alerts",
+    "readError": "Could not load quote settings.",
+    "loading": "Loading settings…",
+    "interval": "Refresh every",
+    "intervalHours": "{{hours}} h",
+    "threshold": "Price change alert, %",
+    "saved": "Quote settings saved.",
+    "saveError": "Could not save quote settings.",
+    "requested": "Quote refresh requested.",
+    "refreshError": "Could not request a quote refresh.",
+    "noRun": "Pending",
+    "status": "Quote refresh status",
+    "refreshNow": "Refresh now",
+    "lastSuccess": "Last successful refresh",
+    "lastSuccessfulAt": "Last successful refresh {{date}}",
+    "nextAttempt": "Next attempt",
+    "stale": "Some quotes could not be refreshed. Saved prices remain available.",
+    "journal": "Alert history",
+    "noEvents": "No alerts yet.",
+    "fetchFailed": "Two scheduled refreshes failed",
+    "priceMove": "{{symbol}} · {{percent}} since the previous close",
+    "toastFailed": "Windows could not show the notification"
   }
 }

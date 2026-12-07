@@ -339,7 +339,20 @@
     "accounts": "Счета",
     "loading_accounts": "Счета загружаются…",
     "command_palette": "Быстрый поиск",
-    "command_palette_description": "Найдите действие, позицию, счёт или раздел приложения."
+    "command_palette_description": "Найдите действие, позицию, счёт или раздел приложения.",
+    "close_dialog": "Закрыть окно",
+    "new_update_available": "Доступно обновление",
+    "downloading_update": "Загрузка обновления…",
+    "installing_update": "Установка обновления…",
+    "update_failed": "Не удалось установить обновление",
+    "remind_me_later": "Напомнить позже",
+    "view_changelog": "Список изменений",
+    "update_now": "Установить обновление",
+    "view_release": "Открыть релиз",
+    "unable_to_open_changelog": "Не удалось открыть список изменений",
+    "try_open_changelog_manually": "Список изменений доступен на странице релиза.",
+    "unable_to_open_link": "Не удалось открыть ссылку",
+    "try_open_link_manually": "Попробуйте открыть ссылку в браузере."
   },
   "globalEvents": {
     "syncingMarket": "Обновляем котировки…",
@@ -428,7 +441,11 @@
     "failed_to_save_api_key": "Не удалось сохранить ключ API",
     "failed_to_delete_api_key": "Не удалось удалить ключ API",
     "error_adding_exchange_rate": "Не удалось добавить курс валюты",
-    "error_deleting_exchange_rate": "Не удалось удалить курс валюты"
+    "error_deleting_exchange_rate": "Не удалось удалить курс валюты",
+    "you_re_up_to_date": "Обновлений нет",
+    "you_already_have_the_latest_version_installed": "Установлена последняя версия.",
+    "update_check_failed": "Не удалось проверить обновления",
+    "update_check_error_description": "Повторите попытку или проверьте список релизов."
   },
   "backendErrors": {
     "internal": "Не удалось выполнить операцию.",

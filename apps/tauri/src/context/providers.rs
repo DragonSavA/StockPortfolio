@@ -834,6 +834,13 @@ async fn build_context(
                 pool.clone(),
                 writer.clone(),
             ),
+            #[cfg(target_os = "windows")]
+            stock_market: wealthfolio_storage_sqlite::stock_market::StockMarketRepository::new(
+                pool.clone(),
+                writer.clone(),
+            ),
+            #[cfg(target_os = "windows")]
+            stock_market_refresh: Default::default(),
             #[cfg(feature = "device-sync")]
             sync_approvals: Default::default(),
             backup_scheduler: Arc::default(),

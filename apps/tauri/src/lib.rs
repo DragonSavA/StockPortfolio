@@ -20,6 +20,12 @@ mod purchase_limits;
 mod scheduler;
 mod secret_store;
 mod services;
+#[cfg(target_os = "windows")]
+mod stock_market;
+#[cfg(target_os = "windows")]
+mod stock_tray;
+#[cfg(target_os = "windows")]
+mod windows_toast;
 
 #[cfg(desktop)]
 mod menu;
@@ -195,7 +201,16 @@ pub fn run() {
     // With the "deep-link" feature, it automatically forwards deep link URLs
     // to the existing instance's on_open_url handler instead of spawning a new process.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        #[cfg(target_os = "windows")]
+        {
+            if !stock_tray::background_launch(argv.iter()) {
+                stock_tray::show_main(app);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = argv;
+        #[cfg(not(target_os = "windows"))]
         // Focus the existing window when a second instance is attempted
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.unminimize();
@@ -223,8 +238,19 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init());
 
-    #[cfg(desktop)]
+    #[cfg(all(desktop, not(target_os = "windows")))]
     let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    #[cfg(target_os = "windows")]
+    let builder = builder
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        - tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
+        .on_window_event(stock_tray::on_window_event);
 
     builder
         .setup(|app| {
@@ -243,6 +269,11 @@ pub fn run() {
             // Platform-specific plugin initialization
             #[cfg(desktop)]
             desktop::init_plugins(&handle);
+            #[cfg(target_os = "windows")]
+            if let Err(error) = stock_tray::install(&handle) {
+                log::warn!("Failed to create the Stock Portfolio tray: {error}");
+                stock_tray::show_main(&handle);
+            }
 
             #[cfg(mobile)]
             mobile::init_plugins(&handle);
@@ -448,6 +479,12 @@ pub fn run() {
             commands::purchase_limits::lower_stock_purchase_limit,
             #[cfg(target_os = "windows")]
             commands::purchase_limits::acknowledge_stock_purchase_alert,
+            #[cfg(target_os = "windows")]
+            commands::stock_market::get_stock_market_status,
+            #[cfg(target_os = "windows")]
+            commands::stock_market::save_stock_market_settings,
+            #[cfg(target_os = "windows")]
+            commands::stock_market::refresh_stock_market,
             commands::cloud_backups::cloud_backup_action,
             commands::cloud_backups::cloud_backup_capture,
             commands::cloud_backups::cloud_backup_download,

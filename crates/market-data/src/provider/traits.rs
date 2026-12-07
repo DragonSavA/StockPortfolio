@@ -79,6 +79,10 @@ pub trait MarketDataProvider: Send + Sync {
     /// calling this provider.
     fn rate_limit(&self) -> RateLimit;
 
+    fn retry_after(&self) -> Option<i64> {
+        None
+    }
+
     /// Fetch the latest quote for an instrument.
     ///
     /// # Arguments
@@ -94,6 +98,17 @@ pub trait MarketDataProvider: Send + Sync {
         context: &QuoteContext,
         instrument: ProviderInstrument,
     ) -> Result<Quote, MarketDataError>;
+
+    /// Optional exchange-provided reference for the current trading session.
+    async fn get_latest_quote_with_reference(
+        &self,
+        context: &QuoteContext,
+        instrument: ProviderInstrument,
+    ) -> Result<(Quote, Option<super::moex::MoexPriceReference>), MarketDataError> {
+        self.get_latest_quote(context, instrument)
+            .await
+            .map(|quote| (quote, None))
+    }
 
     /// Fetch historical quotes for an instrument.
     ///

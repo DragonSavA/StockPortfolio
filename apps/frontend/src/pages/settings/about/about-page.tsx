@@ -101,6 +101,15 @@ export default function AboutSettingsPage() {
               <p className="text-muted-foreground text-sm">{t("stock-portfolio:about.tagline")}</p>
               <p className="font-medium">{t("stock-portfolio:about.credit")}</p>
               <div className="flex flex-wrap gap-3">
+                <Button size="sm" onClick={handleCheckForUpdates} disabled={isCheckingUpdate}>
+                  {t("settings:about_check_update_button")}
+                </Button>
+                <ExternalLink
+                  href="https://github.com/DragonSavA/wealthfolio/releases"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  {t("stock-portfolio:about.releases")}
+                </ExternalLink>
                 <ExternalLink
                   href="https://github.com/DragonSavA/wealthfolio"
                   className={buttonVariants({ variant: "outline", size: "sm" })}

@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'wealthfolio/wealthfolio' || github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:

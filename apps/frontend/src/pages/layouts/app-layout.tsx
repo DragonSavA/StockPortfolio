@@ -1,5 +1,6 @@
 import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { PurchaseLimitWarning } from "@/features/stock-portfolio/purchase-limit-warning";
+import { StockMarketWarning } from "@/features/stock-portfolio/stock-market-warning";
 import SpendingActivityPage from "@/features/spending/pages/spending-activity-page";
 import { getSpendingBackgroundLocation } from "@/features/spending/lib/activity-entry";
 import { AppScreenRoutes } from "@/app-screen-routes";
@@ -136,9 +137,15 @@ const AppLayoutContent = () => {
                 ></div>
               )}
               {isStockPortfolioBuild && (
-                <PurchaseLimitWarning
-                  className={cn("mx-3 mb-2 shrink-0", hasWindowDragRegion ? "mt-6" : "mt-2")}
-                />
+                <div
+                  className={cn(
+                    "mx-3 mb-2 shrink-0 space-y-2 empty:hidden",
+                    hasWindowDragRegion ? "mt-6" : "mt-2",
+                  )}
+                >
+                  <PurchaseLimitWarning />
+                  <StockMarketWarning />
+                </div>
               )}
               {shouldUseMobileNavigation ? (
                 <MobileNavigationContainer />

@@ -51,6 +51,12 @@ export default function SettingsLayout() {
           ...(isStockPortfolioBuild
             ? [
                 {
+                  title: t("stock-portfolio:market.title"),
+                  href: "stock-market",
+                  subtitle: t("stock-portfolio:market.subtitle"),
+                  icon: <Icons.TrendingUp className="size-5" />,
+                },
+                {
                   title: t("stock-portfolio:purchaseLimits.title"),
                   href: "purchase-limits",
                   subtitle: t("stock-portfolio:purchaseLimits.subtitle"),

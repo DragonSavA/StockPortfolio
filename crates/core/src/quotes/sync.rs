@@ -29,6 +29,7 @@ use rust_decimal::Decimal;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::sync::RwLock;
+use wealthfolio_market_data::provider::moex::MoexPriceReference;
 
 use super::client::MarketDataClient;
 use super::constants::*;
@@ -375,6 +376,8 @@ pub struct AssetSyncResult {
     pub error: Option<String>,
     /// Structured reason when the sync was skipped.
     pub skip_reason: Option<AssetSkipReason>,
+    pub moex_reference: Option<MoexPriceReference>,
+    pub moex_live_failed: bool,
 }
 
 /// Status of a sync operation.
@@ -452,6 +455,9 @@ pub struct SyncResult {
     pub failures: Vec<(String, String)>,
     /// Reasons why specific assets were skipped (asset_id, reason).
     pub skipped_reasons: Vec<(String, AssetSkipReason)>,
+    pub moex_references: Vec<(String, MoexPriceReference)>,
+    pub moex_live_failures: usize,
+    pub moex_retry_after: Option<i64>,
 }
 
 impl SyncResult {
@@ -477,6 +483,11 @@ impl SyncResult {
 
     /// Add a result for a single asset.
     fn add_result(&mut self, result: AssetSyncResult) {
+        self.moex_live_failures += usize::from(result.moex_live_failed);
+        if let Some(reference) = result.moex_reference {
+            self.moex_references
+                .push((result.asset_id.0.clone(), reference));
+        }
         match result.status {
             SyncStatus::Success => {
                 self.synced += 1;
@@ -1012,6 +1023,8 @@ where
                     status: SyncStatus::Skipped,
                     error: None,
                     skip_reason: Some(AssetSkipReason::SyncInProgress),
+                    moex_reference: None,
+                    moex_live_failed: false,
                 };
             }
         };
@@ -1037,10 +1050,39 @@ where
 
         // Fetch quotes via MarketDataClient
         let client = self.client.read().await;
-        match client
+        let mut fetched = client
             .fetch_historical_quotes_with_context(asset, start_dt, end_dt)
-            .await
+            .await;
+        let mut moex_reference = None;
+        let mut moex_live_failed = false;
+        if cfg!(target_os = "windows")
+            && plan.end_date >= Utc::now().date_naive()
+            && plan.start_date <= Utc::now().date_naive()
         {
+            match client.fetch_moex_latest(asset).await {
+                Ok(Some((latest, reference))) => {
+                    if let Ok(quotes) = &mut fetched {
+                        if quotes.iter().all(|quote| quote.data_source == "MOEX") {
+                            // Keep today's official close if it is newer than the live observation.
+                            if !quotes
+                                .iter()
+                                .any(|quote| quote.timestamp >= latest.timestamp)
+                            {
+                                quotes.retain(|quote| quote.id != latest.id);
+                                quotes.push(latest);
+                            }
+                            moex_reference = reference;
+                        }
+                    } else {
+                        fetched = Ok(vec![latest]);
+                        moex_reference = reference;
+                    }
+                }
+                Ok(None) => {}
+                Err(_) => moex_live_failed = true,
+            }
+        }
+        match fetched {
             Ok(mut quotes) => {
                 // Sort quotes by timestamp to ensure correct ordering
                 // This is important because we use first()/last() to determine date ranges
@@ -1102,6 +1144,8 @@ where
                                 status: SyncStatus::Success,
                                 error: None,
                                 skip_reason: None,
+                                moex_reference,
+                                moex_live_failed,
                             }
                         }
                         Err(e) => {
@@ -1122,6 +1166,8 @@ where
                                 status: SyncStatus::Failed,
                                 error: Some(format!("Storage error: {}", e)),
                                 skip_reason: None,
+                                moex_reference: None,
+                                moex_live_failed: false,
                             }
                         }
                     }
@@ -1133,6 +1179,8 @@ where
                         status: SyncStatus::Skipped,
                         error: None,
                         skip_reason: Some(AssetSkipReason::NoDataForRange),
+                        moex_reference: None,
+                        moex_live_failed,
                     }
                 }
             }
@@ -1149,6 +1197,8 @@ where
                         status: SyncStatus::Skipped,
                         error: None,
                         skip_reason: Some(skip_reason),
+                        moex_reference: None,
+                        moex_live_failed,
                     };
                 }
 
@@ -1173,6 +1223,8 @@ where
                         status: SyncStatus::Success,
                         error: None,
                         skip_reason: None,
+                        moex_reference: None,
+                        moex_live_failed: false,
                     };
                 }
 
@@ -1196,6 +1248,8 @@ where
                     status: SyncStatus::Failed,
                     error: Some(sync_failure_message),
                     skip_reason: None,
+                    moex_reference: None,
+                    moex_live_failed: false,
                 }
             }
         }
@@ -1250,6 +1304,8 @@ where
                                 status: SyncStatus::Failed,
                                 error: Some("Asset not found".to_string()),
                                 skip_reason: None,
+                                moex_reference: None,
+                                moex_live_failed: false,
                             }
                         }
                     }
@@ -1655,7 +1711,9 @@ where
 
             // Explicit targeted retries bypass the broad-sync error cutoff.
             if let Some(ref s) = state {
-                if should_skip_for_error_limit(mode, targeted_sync, s.error_count) {
+                if should_skip_for_error_limit(mode, targeted_sync, s.error_count)
+                    && !(cfg!(target_os = "windows") && MarketDataClient::uses_moex_listing(asset))
+                {
                     debug!(
                         "Skipping {} - too many consecutive errors ({})",
                         asset.id, s.error_count
@@ -1678,12 +1736,20 @@ where
                 .map(|(min, max)| (Some(*min), Some(*max)))
                 .unwrap_or((None, None));
 
+            // The Windows securities table also tracks active listings with no holdings.
+            let tracked_moex = cfg!(target_os = "windows")
+                && asset.is_active
+                && MarketDataClient::uses_moex_listing(asset);
             let inputs = SyncPlanningInputs {
-                is_active: state
+                is_active: tracked_moex
+                    || state
+                        .as_ref()
+                        .map(|s| s.is_active)
+                        .unwrap_or(asset.is_active),
+                position_closed_date: state
                     .as_ref()
-                    .map(|s| s.is_active)
-                    .unwrap_or(asset.is_active),
-                position_closed_date: state.as_ref().and_then(|s| s.position_closed_date),
+                    .filter(|_| !tracked_moex)
+                    .and_then(|s| s.position_closed_date),
                 activity_min,
                 activity_max,
                 quote_min,
@@ -1831,6 +1897,9 @@ where
         let mut exec_result = self.execute_sync_plans(plans, mode).await;
         exec_result.skipped += result.skipped;
         exec_result.skipped_reasons.extend(result.skipped_reasons);
+        if cfg!(target_os = "windows") {
+            exec_result.moex_retry_after = self.client.read().await.moex_retry_after();
+        }
         Ok(exec_result)
     }
 
@@ -2255,6 +2324,7 @@ mod tests {
                 ("CASH:USD".to_string(), AssetSkipReason::CashAsset),
                 ("MANUAL_ASSET".to_string(), AssetSkipReason::ManualPricing),
             ],
+            ..Default::default()
         };
         assert!(result.is_success());
         assert!(result.summary().contains("100"));
@@ -2272,6 +2342,7 @@ mod tests {
             }],
             failures: vec![("AAPL".to_string(), "timeout".to_string())],
             skipped_reasons: vec![],
+            ..Default::default()
         };
         assert!(!result_with_failures.is_success());
         assert!(result_with_failures.summary().contains("1 failures"));
@@ -2291,6 +2362,8 @@ mod tests {
             status: SyncStatus::Success,
             error: None,
             skip_reason: None,
+            moex_reference: None,
+            moex_live_failed: false,
         };
 
         assert_eq!(result.asset_id.as_str(), "AAPL");
@@ -2309,6 +2382,8 @@ mod tests {
             status: SyncStatus::Skipped,
             error: None,
             skip_reason: Some(AssetSkipReason::NoDataForRange),
+            moex_reference: None,
+            moex_live_failed: false,
         });
 
         assert_eq!(result.skipped, 1);

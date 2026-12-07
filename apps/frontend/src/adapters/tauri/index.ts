@@ -309,4 +309,6 @@ export {
   acknowledgeStockPurchaseAlert,
 } from "./purchase-limits";
 export { listenPurchaseLimitsChanged } from "./events";
+export { listenStockMarketChanged } from "./events";
+export { getStockMarketStatus, refreshStockMarket, saveStockMarketSettings } from "./stock-market";
 export { fetchMoexChartHistory } from "./chart-history";

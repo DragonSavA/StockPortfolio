@@ -23,6 +23,7 @@ use crate::models::{
     AssetProfile, DividendEvent, InstrumentId, ProviderId, Quote, QuoteContext, SearchResult,
     SplitEvent,
 };
+use crate::provider::moex::MoexPriceReference;
 use crate::provider::{MarketDataProvider, DATA_SOURCE_CUSTOM_SCRAPER};
 use crate::resolver::{check_profile, ResolutionSource, SymbolResolver};
 
@@ -373,6 +374,37 @@ impl ProviderRegistry {
         }
 
         Err(last_error.unwrap_or(MarketDataError::AllProvidersFailed))
+    }
+
+    /// Fetch an ISS quote only if MOEX is enabled and eligible for this listing.
+    pub async fn fetch_moex_latest(
+        &self,
+        context: &QuoteContext,
+    ) -> Result<Option<(Quote, Option<MoexPriceReference>)>, MarketDataError> {
+        let Some(provider) = self
+            .ordered_providers(context, false)
+            .into_iter()
+            .find(|p| p.id() == "MOEX")
+        else {
+            return Ok(None);
+        };
+        let provider_id = Cow::Borrowed(provider.id());
+        let resolved = self.resolver.resolve(&provider_id, context).map_err(|_| {
+            MarketDataError::ResolutionFailed {
+                provider: provider_id.to_string(),
+            }
+        })?;
+        if is_unverified_fallback(resolved.source) || !self.circuit_breaker.is_allowed(&provider_id)
+        {
+            return Ok(None);
+        }
+        self.rate_limiter.acquire(&provider_id).await;
+        let (quote, reference) = provider
+            .get_latest_quote_with_reference(context, resolved.instrument)
+            .await?;
+        self.validator
+            .validate_for_instrument(&quote, Some(&context.instrument))?;
+        Ok(Some((quote, reference)))
     }
 
     /// Fetch the latest quote for an instrument.

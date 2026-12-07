@@ -8,6 +8,7 @@ it.each([
   "/securities",
   "/settings/about",
   "/settings/purchase-limits",
+  "/settings/stock-market",
 ])("keeps %s in basic mode", (path) => expect(basicModeRedirect(path)).toBeUndefined());
 
 it.each([

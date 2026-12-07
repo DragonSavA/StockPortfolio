@@ -1235,12 +1235,18 @@ fn start_workers(
             crate::mcp::start_if_enabled(&mcp_handle, &mcp_context).await;
         }));
 
-        // Periodic market data sync plus portfolio update (6h, 2min delay).
+        #[cfg(not(target_os = "windows"))]
         workers.push(crate::portfolio_jobs::spawn_periodic_update(
             handle.clone(),
             Arc::clone(context),
         ));
     }
+
+    #[cfg(target_os = "windows")]
+    workers.push(crate::stock_market::spawn_worker(
+        handle.clone(),
+        Arc::clone(context),
+    ));
 
     #[cfg(target_os = "windows")]
     workers.push(crate::purchase_limits::spawn_monitor(

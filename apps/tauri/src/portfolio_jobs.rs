@@ -2,15 +2,14 @@
 //! turns its callbacks into the window events the frontend listens to.
 
 use std::sync::Arc;
+#[cfg(all(desktop, not(target_os = "windows")))]
 use std::time::Duration;
 
 use log::error;
-use tauri::async_runtime::JoinHandle;
 use tauri::AppHandle;
 use wealthfolio_core::health::HealthServiceTrait;
 use wealthfolio_core::portfolio::coordinator::{
-    run_periodic_update, AccountFailure, JobObserver, PortfolioJobReport, PortfolioJobRequest,
-    RetryPolicy,
+    AccountFailure, JobObserver, PortfolioJobReport, PortfolioJobRequest, RetryPolicy,
 };
 use wealthfolio_core::quotes::SyncResult;
 
@@ -137,18 +136,21 @@ pub async fn run_portfolio_request(
 }
 
 /// The app's periodic market sync plus portfolio update (6h, after a 2min delay).
+#[cfg(all(desktop, not(target_os = "windows")))]
 pub fn spawn_periodic_update(
     app_handle: AppHandle,
     context: Arc<ServiceContext>,
-) -> JoinHandle<()> {
+) -> tauri::async_runtime::JoinHandle<()> {
     let observer: Arc<dyn JobObserver> =
         Arc::new(TauriJobObserver::new(app_handle, Arc::clone(&context)));
-    tauri::async_runtime::spawn(run_periodic_update(
-        context.portfolio_coordinator(),
-        observer,
-        Duration::from_secs(120),
-        Duration::from_secs(6 * 3600),
-    ))
+    tauri::async_runtime::spawn(
+        wealthfolio_core::portfolio::coordinator::run_periodic_update(
+            context.portfolio_coordinator(),
+            observer,
+            Duration::from_secs(120),
+            Duration::from_secs(6 * 3600),
+        ),
+    )
 }
 
 /// Emitted only after committed summary writes, separately from portfolio completion.

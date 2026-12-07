@@ -6,7 +6,13 @@
     "targets": ["nsis"],
     "icon": ["icons/stock-portfolio.ico"],
     "publisher": "DragonSavA",
-    "createUpdaterArtifacts": false
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
+    }
   },
   "plugins": {
     "updater": null,
@@ -22,6 +28,7 @@
       {
         "label": "main",
         "create": true,
+        "visible": false,
         "dragDropEnabled": false,
         "fullscreen": false,
         "resizable": true,

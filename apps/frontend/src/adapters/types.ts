@@ -486,3 +486,23 @@ export interface PurchaseLimitStatus {
   limits: PurchaseLimit[];
   unreadAlert: PurchaseAlert | null;
 }
+export interface StockMarketSettings {
+  intervalHours: number;
+  thresholdBp: number;
+}
+
+export interface StockMarketStatus {
+  settings: StockMarketSettings;
+  lastAttempt: number | null;
+  lastSuccess: number | null;
+  nextAttempt: number | null;
+  lastFailed: boolean;
+  events: {
+    id: number;
+    occurredAt: number;
+    kind: "price_up" | "price_down" | "refresh_failed";
+    ticker: string | null;
+    changeBp: number | null;
+    notificationStatus: "pending" | "submitted" | "failed";
+  }[];
+}

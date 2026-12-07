@@ -60,6 +60,10 @@ pub struct ServiceContext {
     pub purchase_limits: wealthfolio_storage_sqlite::purchase_limits::PurchaseLimitRepository,
     #[cfg(target_os = "windows")]
     pub finrange: wealthfolio_storage_sqlite::assets::FinrangeRepository,
+    #[cfg(target_os = "windows")]
+    pub stock_market: wealthfolio_storage_sqlite::stock_market::StockMarketRepository,
+    #[cfg(target_os = "windows")]
+    pub stock_market_refresh: tokio::sync::Notify,
     pub fx_service: Arc<dyn fx::FxServiceTrait>,
     pub performance_service: Arc<dyn portfolio::performance::PerformanceServiceTrait>,
     pub income_service: Arc<dyn portfolio::income::IncomeServiceTrait>,

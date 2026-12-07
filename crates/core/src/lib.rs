@@ -27,6 +27,7 @@ pub mod purchase_limits;
 pub mod quotes;
 pub mod secrets;
 pub mod settings;
+pub mod stock_market;
 pub mod sync;
 pub mod taxonomies;
 pub mod utils;
