@@ -173,6 +173,10 @@ async fn build_context(
         writer.clone(),
     ));
     let fx_repository = Arc::new(FxRepository::new(pool.clone(), writer.clone()));
+    #[cfg(target_os = "windows")]
+    if let Err(error) = fx_repository.ensure_stock_rub_pairs().await {
+        warn!("Could not provision Stock Portfolio exchange rates: {error}");
+    }
     let snapshot_repository = Arc::new(SnapshotRepository::new(pool.clone(), writer.clone()));
     let lots_repository = Arc::new(wealthfolio_storage_sqlite::lots::LotsRepository::new(
         pool.clone(),

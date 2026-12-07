@@ -9,6 +9,7 @@ import {
   updateExchangeRate as updateExchangeRateApi,
 } from "@/adapters";
 import { toast } from "@wealthfolio/ui/components/ui/use-toast";
+import { purchaseLimitsQueryKey } from "@/features/stock-portfolio/purchase-limits";
 import { QueryKeys } from "@/lib/query-keys";
 import { invalidatePerformanceCaches } from "@/lib/performance-cache";
 import { ExchangeRate } from "@/lib/types";
@@ -65,6 +66,7 @@ export function useExchangeRates() {
     mutationFn: updateExchangeRateApi,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.EXCHANGE_RATES] });
+      queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey });
       invalidatePerformanceCaches(queryClient);
     },
     onError: (error) => {
@@ -83,6 +85,7 @@ export function useExchangeRates() {
     mutationFn: addExchangeRateApi,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.EXCHANGE_RATES] });
+      queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey });
       invalidatePerformanceCaches(queryClient);
     },
     onError: (error) => {
@@ -101,6 +104,7 @@ export function useExchangeRates() {
     mutationFn: deleteExchangeRateApi,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.EXCHANGE_RATES] });
+      queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey });
       invalidatePerformanceCaches(queryClient);
     },
     onError: (error) => {

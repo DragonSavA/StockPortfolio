@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -5,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import copy from "@/i18n/locales/en/settings.json";
 import forkCopy from "@/i18n/locales/en/stock-portfolio.json";
 import { StockPortfolioModeProvider } from "@/features/stock-portfolio/mode";
+import {
+  isMoexSearchPriorityEnabled,
+  MOEX_SEARCH_PRIORITY_PREFERENCE,
+} from "@/features/stock-portfolio/security-search";
 import GeneralSettingsPage from "./general/general-page";
 import SettingsLayout from "./settings-layout";
 
@@ -48,18 +53,21 @@ function CountingPage() {
 function renderAt(path: string, width: number) {
   window.innerWidth = width;
   mounts = 0;
+  const queryClient = new QueryClient();
   return render(
-    <StockPortfolioModeProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/settings" element={<SettingsLayout />}>
-            <Route index element={<CountingPage />} />
-            <Route path="connect" element={<CountingPage />} />
-            <Route path="general" element={<GeneralSettingsPage />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </StockPortfolioModeProvider>,
+    <QueryClientProvider client={queryClient}>
+      <StockPortfolioModeProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/settings" element={<SettingsLayout />}>
+              <Route index element={<CountingPage />} />
+              <Route path="connect" element={<CountingPage />} />
+              <Route path="general" element={<GeneralSettingsPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </StockPortfolioModeProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -67,6 +75,7 @@ beforeEach(() => {
   mocks.platform = { isTauri: true, isMobile: false };
   mocks.stockPortfolio = false;
   localStorage.removeItem("stock-portfolio.advanced-mode");
+  localStorage.removeItem(MOEX_SEARCH_PRIORITY_PREFERENCE);
 });
 
 afterEach(() => {
@@ -148,4 +157,21 @@ it("restores the full settings through the fork's persistent advanced mode", () 
   expect(mode()).not.toBeChecked();
   expect(screen.queryByText(copy.nav.items.market_data)).not.toBeInTheDocument();
   expect(screen.queryByTestId("return-method")).not.toBeInTheDocument();
+});
+
+it("persists the MOEX search preference across settings visits", () => {
+  mocks.stockPortfolio = true;
+  const { unmount } = renderAt("/settings/general", 1280);
+  const priority = () => screen.getByRole("switch", { name: forkCopy.settings.moexSearchPriority });
+
+  expect(priority()).toBeChecked();
+  expect(isMoexSearchPriorityEnabled()).toBe(true);
+  fireEvent.click(priority());
+  expect(isMoexSearchPriorityEnabled()).toBe(false);
+
+  unmount();
+  renderAt("/settings/general", 1280);
+  expect(priority()).not.toBeChecked();
+  fireEvent.click(priority());
+  expect(isMoexSearchPriorityEnabled()).toBe(true);
 });

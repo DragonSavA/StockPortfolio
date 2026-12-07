@@ -100,8 +100,12 @@ async fn deliver_pending(
         let app_id = app.config().identifier.clone();
         let profile = context.profile_id.simple().to_string();
         let group: String = format!("market-{profile}").chars().take(16).collect();
+        let russian = context
+            .settings_service()
+            .get_settings()
+            .map_or(true, |settings| settings.language == "ru");
         let submitted = tokio::task::spawn_blocking(move || {
-            let (title, message) = notification_text(event);
+            let (title, message) = notification_text(event, russian);
             crate::windows_toast::show(&app_id, &group, &format!("{id:x}"), &title, &message)
                 .is_ok()
         })
@@ -116,16 +120,31 @@ async fn deliver_pending(
     Ok(())
 }
 
-fn notification_text(event: MarketEvent) -> (String, String) {
+fn notification_text(event: MarketEvent, russian: bool) -> (String, String) {
     if let (Some(ticker), Some(change_bp)) = (event.ticker, event.change_bp) {
-        let change = format!("{:+.2}", f64::from(change_bp) / 100.0).replace('.', ",");
-        return (
-            format!("{ticker} · {change} %"),
-            "Изменение цены к предыдущему закрытию на Мосбирже.".into(),
-        );
+        let change = format!("{:+.2}", f64::from(change_bp) / 100.0);
+        let (change, message) = if russian {
+            (
+                change.replace('.', ","),
+                "Изменение цены к предыдущему закрытию на Мосбирже.",
+            )
+        } else {
+            (
+                change,
+                "Price change from the previous Moscow Exchange close.",
+            )
+        };
+        return (format!("{ticker} · {change} %"), message.into());
     }
-    (
-        "Не удалось обновить котировки".into(),
-        "Доступны сохранённые цены. Stock Portfolio повторит попытку.".into(),
-    )
+    if russian {
+        (
+            "Не удалось обновить котировки".into(),
+            "Доступны сохранённые цены. Stock Portfolio повторит попытку.".into(),
+        )
+    } else {
+        (
+            "Could not refresh quotes".into(),
+            "Saved prices are available. Stock Portfolio will try again.".into(),
+        )
+    }
 }

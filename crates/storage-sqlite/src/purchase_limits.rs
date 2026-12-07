@@ -1,15 +1,19 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 use std::sync::Arc;
 
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, NaiveDate, SecondsFormat, TimeDelta, Utc};
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Bool, Integer, Nullable, Text};
-use rust_decimal::Decimal;
+use rust_decimal::{prelude::ToPrimitive, Decimal};
 use wealthfolio_core::assets::{AssetKind, InstrumentType};
 use wealthfolio_core::errors::{DatabaseError, Error, Result, ValidationError};
+use wealthfolio_core::fx::{denormalization_multiplier, normalize_currency_code, ExchangeRate};
 use wealthfolio_core::purchase_limits::{
     evaluate_purchase_limits, purchase_cost, PurchaseAlert, PurchaseLimit, PurchaseLimitStatus,
 };
+
+use wealthfolio_market_data::provider::cbr::RUB_CURRENCY_CODES;
 
 use crate::activities::{effective_type_sql, parse_db_datetime};
 use crate::db::{get_connection, DbAccess, DbPool, WriteHandle};
@@ -26,7 +30,19 @@ impl PurchaseLimitRepository {
     }
 
     pub async fn status(&self) -> Result<PurchaseLimitStatus> {
-        self.poll(false).await.map(|(status, _)| status)
+        let (mut status, _) = self.poll(false).await?;
+        let mut conn = get_connection(&self.pool)?;
+        let today = Utc::now().date_naive();
+        status.rubles_per_currency = conn.transaction::<_, StorageError, _>(|conn| {
+            RUB_CURRENCY_CODES
+                .into_iter()
+                .map(|code| {
+                    let rate = rub_rate_as_of(conn, code, today)?.map(|rate| rate.to_string());
+                    Ok((code.to_string(), rate))
+                })
+                .collect()
+        })?;
+        Ok(status)
     }
 
     pub async fn poll(
@@ -49,9 +65,20 @@ impl PurchaseLimitRepository {
             .await
     }
 
-    pub async fn lower_limit(&self, hours: i32, limit_minor: i32) -> Result<()> {
+    pub async fn lower_limit(&self, hours: i32, limit_minor: i32, currency: String) -> Result<()> {
         self.writer
-            .exec(move |conn| lower_limit(conn, hours, limit_minor, Utc::now()))
+            .exec(move |conn| {
+                let now = Utc::now();
+                let rate = rub_rate_as_of(conn, &currency, now.date_naive())?
+                    .ok_or_else(|| invalid_limit("Exchange rate unavailable"))?;
+                // This converts hundredths of the selected currency to kopecks.
+                // Round down so currency conversion never rounds the ceiling up.
+                let rub_minor = Decimal::from(limit_minor)
+                    .checked_mul(rate)
+                    .and_then(|amount| amount.floor().to_i32())
+                    .ok_or_else(|| invalid_limit("Invalid purchase limit amount"))?;
+                lower_limit(conn, hours, rub_minor, now)
+            })
             .await
     }
 
@@ -175,6 +202,8 @@ fn load_limits(conn: &mut SqliteConnection) -> Result<Vec<PurchaseLimit>> {
 #[derive(QueryableByName)]
 struct PurchaseRow {
     #[diesel(sql_type = Text)]
+    currency: String,
+    #[diesel(sql_type = Text)]
     activity_date: String,
     #[diesel(sql_type = Text)]
     created_at: String,
@@ -227,9 +256,9 @@ fn purchases(conn: &mut SqliteConnection, now: DateTime<Utc>) -> Result<Vec<Purc
     let earliest = (now - TimeDelta::days(31)).format("%Y-%m-%d").to_string();
     let effective_type = effective_type_sql("a");
     Ok(diesel::sql_query(format!(
-        "SELECT a.activity_date, a.created_at, a.quantity, a.unit_price, a.amount, a.fee, s.kind, s.instrument_type \
+        "SELECT a.currency, a.activity_date, a.created_at, a.quantity, a.unit_price, a.amount, a.fee, s.kind, s.instrument_type \
          FROM activities a JOIN assets s ON s.id = a.asset_id \
-         WHERE a.status = 'POSTED' AND a.currency = 'RUB' AND a.activity_date >= ? \
+         WHERE a.status = 'POSTED' AND a.activity_date >= ? \
            AND {effective_type} = 'BUY' AND COALESCE(a.source_system, '') <> 'CSV' COLLATE NOCASE \
            AND NOT EXISTS (SELECT 1 FROM import_runs r WHERE r.id = a.import_run_id \
                            AND r.source_system = 'csv' COLLATE NOCASE)"
@@ -237,6 +266,49 @@ fn purchases(conn: &mut SqliteConnection, now: DateTime<Utc>) -> Result<Vec<Purc
     .bind::<Text, _>(earliest)
     .load(conn)
     .map_err(StorageError::from)?)
+}
+
+#[derive(QueryableByName)]
+struct FxQuote {
+    #[diesel(sql_type = Text)]
+    close: String,
+    #[diesel(sql_type = Bool)]
+    inverted: bool,
+}
+
+fn rub_rate_as_of(
+    conn: &mut SqliteConnection,
+    currency: &str,
+    date: NaiveDate,
+) -> Result<Option<Decimal>> {
+    let code = normalize_currency_code(currency);
+    if code == "RUB" {
+        return Ok(Some(Decimal::ONE));
+    }
+    let quote = diesel::sql_query(
+        "SELECT q.close, a.quote_ccy <> 'RUB' AS inverted \
+         FROM quotes q JOIN assets a ON a.id = q.asset_id \
+         WHERE a.instrument_key IN (?, ?) AND a.kind = 'FX' AND q.day <= ? \
+           AND CAST(q.close AS REAL) > 0 \
+         ORDER BY q.day DESC, CASE q.source WHEN 'MANUAL' THEN 0 WHEN 'BROKER' THEN 2 ELSE 1 END, \
+                  q.timestamp DESC, inverted, q.id LIMIT 1",
+    )
+    .bind::<Text, _>(ExchangeRate::make_instrument_key(code, "RUB"))
+    .bind::<Text, _>(ExchangeRate::make_instrument_key("RUB", code))
+    .bind::<Text, _>(date.to_string())
+    .get_result::<FxQuote>(conn)
+    .optional()
+    .map_err(StorageError::from)?;
+    Ok(quote.and_then(|quote| {
+        let close = Decimal::from_str(&quote.close).ok()?;
+        let rate = if quote.inverted {
+            Decimal::ONE.checked_div(close)?
+        } else {
+            close
+        };
+        rate.checked_div(denormalization_multiplier(currency))
+            .filter(|rate| *rate > Decimal::ZERO)
+    }))
 }
 
 pub(crate) fn evaluate_if_due(conn: &mut SqliteConnection, now: DateTime<Utc>) -> Result<()> {
@@ -252,10 +324,35 @@ pub(crate) fn evaluate_if_due(conn: &mut SqliteConnection, now: DateTime<Utc>) -
         .as_deref()
         .and_then(parse_db_datetime)
         .and_then(|started| started.checked_add_signed(TimeDelta::hours(24)));
-    let purchases = purchases(conn, now)?;
-    let executions = purchases
-        .iter()
-        .filter_map(|row| row.execution(initial_entry_ends?));
+    let mut executions = Vec::new();
+    let mut missing = BTreeSet::new();
+    let mut rates = BTreeMap::new();
+    if let Some(initial_entry_ends) = initial_entry_ends {
+        for row in purchases(conn, now)? {
+            let Some((date, cost)) = row.execution(initial_entry_ends) else {
+                continue;
+            };
+            let rate = match rates.entry((row.currency.clone(), date.date_naive())) {
+                std::collections::btree_map::Entry::Occupied(entry) => *entry.get(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let rate = rub_rate_as_of(conn, &row.currency, date.date_naive())?;
+                    *entry.insert(rate)
+                }
+            };
+            match rate {
+                Some(rate) => {
+                    executions.push((date, cost.checked_mul(rate).unwrap_or(Decimal::MAX)))
+                }
+                None => {
+                    if date <= now && date > now - TimeDelta::hours(720) {
+                        missing.insert(row.currency);
+                    }
+                    // Still schedule the window boundary so missing-rate notices expire.
+                    executions.push((date, Decimal::ZERO));
+                }
+            }
+        }
+    }
     let (next, crossed) = evaluate_purchase_limits(&mut limits, executions, now);
 
     for limit in &limits {
@@ -283,11 +380,15 @@ pub(crate) fn evaluate_if_due(conn: &mut SqliteConnection, now: DateTime<Utc>) -
     }
     diesel::sql_query(
         "UPDATE stock_purchase_limit_monitor \
-         SET evaluated_revision = source_revision, last_checked_at = ?, next_check_at = ? \
-         WHERE singleton = 1",
+         SET evaluated_revision = source_revision, last_checked_at = ?, next_check_at = ?, \
+             missing_currencies = ? WHERE singleton = 1",
     )
     .bind::<Text, _>(now_text)
     .bind::<Nullable<Text>, _>(next.map(timestamp))
+    .bind::<Text, _>(
+        serde_json::to_string(&missing)
+            .map_err(|_| database_error("Could not save missing purchase exchange rates"))?,
+    )
     .execute(conn)
     .map_err(StorageError::from)?;
     Ok(())
@@ -320,8 +421,22 @@ fn read_alert(conn: &mut SqliteConnection, query: &str) -> Result<Option<Purchas
         .transpose()
 }
 
+#[derive(QueryableByName)]
+struct MissingCurrencies {
+    #[diesel(sql_type = Text)]
+    missing_currencies: String,
+}
+
 fn load_status(conn: &mut SqliteConnection) -> Result<PurchaseLimitStatus> {
+    let row = diesel::sql_query(
+        "SELECT missing_currencies FROM stock_purchase_limit_monitor WHERE singleton = 1",
+    )
+    .get_result::<MissingCurrencies>(conn)
+    .map_err(StorageError::from)?;
     Ok(PurchaseLimitStatus {
+        missing_currencies: serde_json::from_str(&row.missing_currencies)
+            .map_err(|_| database_error("Invalid missing purchase exchange rates"))?,
+        rubles_per_currency: BTreeMap::new(),
         limits: load_limits(conn)?,
         unread_alert: read_alert(
             conn,
@@ -345,6 +460,10 @@ fn pending_notification(
     )
 }
 
+fn invalid_limit(message: &str) -> Error {
+    Error::Validation(ValidationError::InvalidInput(message.to_string()))
+}
+
 fn lower_limit(
     conn: &mut SqliteConnection,
     hours: i32,
@@ -356,9 +475,9 @@ fn lower_limit(
         .find(|row| row.hours == hours);
     let Some(current) = current.filter(|row| limit_minor > 0 && limit_minor <= row.limit_minor)
     else {
-        return Err(Error::Validation(ValidationError::InvalidInput(
-            "A stock purchase limit must be positive and may only be lowered".to_string(),
-        )));
+        return Err(invalid_limit(
+            "A stock purchase limit must be positive and may only be lowered",
+        ));
     };
     if limit_minor < current.limit_minor {
         diesel::sql_query("UPDATE stock_purchase_limits SET limit_minor = ?, limit_changed_at = ? WHERE hours = ?")
@@ -586,11 +705,24 @@ mod tests {
         }
     }
 
+    fn revert_purchase_fx(conn: &rusqlite::Connection) {
+        conn.execute_batch(include_str!(
+            "../migrations/2026-12-07-000003_stock_purchase_fx/down.sql"
+        ))
+        .unwrap();
+        conn.execute(
+            "DELETE FROM __diesel_schema_migrations WHERE version = '20261207000003'",
+            [],
+        )
+        .unwrap();
+    }
+
     #[test]
     fn updating_an_existing_profile_rebuilds_totals_and_suppresses_old_queued_alerts() {
         let dir = TempDir::new().unwrap();
         let access = database(&dir);
         let conn = access.connect_rusqlite().unwrap();
+        revert_purchase_fx(&conn);
         conn.execute_batch(include_str!(
             "../migrations/2026-12-06-000002_stock_purchase_initial_entry/down.sql"
         ))
@@ -633,6 +765,88 @@ mod tests {
             )
             .unwrap();
         assert_eq!(marks, 1);
+    }
+
+    #[tokio::test]
+    async fn cached_fx_rechecks_purchases_and_currency_changes_cannot_raise_a_limit() {
+        use crate::fx::FxRepository;
+        use wealthfolio_core::quotes::DATA_SOURCE_MANUAL;
+
+        let dir = TempDir::new().unwrap();
+        let access = database(&dir);
+        let pool = access.create_pool().unwrap();
+        let (writer, task) = write_actor::spawn_writer_with_purchase_limits(
+            pool.as_ref().clone(),
+            Arc::new(|| {}),
+            Arc::default(),
+        )
+        .unwrap();
+        let repo = PurchaseLimitRepository::new(pool.clone(), writer.clone());
+        let fx = FxRepository::new(pool.clone(), writer.clone());
+        let now = Utc::now();
+        let trade_time = now - TimeDelta::hours(26);
+        writer
+            .exec(move |conn| {
+                seed_records(conn)?;
+                start_after_initial_entry(conn)?;
+                insert_activity(conn, "foreign-buy", trade_time, 700)?;
+                conn.batch_execute(
+                    "UPDATE activities SET currency = 'USD' WHERE id = 'foreign-buy'",
+                )
+                .map_err(StorageError::from)?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(repo.status().await.unwrap().missing_currencies, ["USD"]);
+
+        let usd_id = fx
+            .create_fx_asset("USD", "RUB", DATA_SOURCE_MANUAL)
+            .await
+            .unwrap();
+        fx.ensure_stock_rub_pairs().await.unwrap();
+        fx.ensure_stock_rub_pairs().await.unwrap();
+        assert_eq!(fx.get_exchange_rates().unwrap().len(), 10);
+        let rate = |timestamp, value| ExchangeRate {
+            id: usd_id.clone(),
+            from_currency: "USD".to_string(),
+            to_currency: "RUB".to_string(),
+            source: DATA_SOURCE_MANUAL.to_string(),
+            rate: Decimal::from(value),
+            timestamp,
+        };
+        // A more recent rate sets the editor conversion and cannot value an older trade.
+        fx.save_exchange_rate(rate(now, 110)).await.unwrap();
+        assert_eq!(repo.status().await.unwrap().missing_currencies, ["USD"]);
+        fx.save_exchange_rate(rate(trade_time, 100)).await.unwrap();
+        let status = repo.status().await.unwrap();
+        assert!(status.missing_currencies.is_empty());
+        assert_eq!(status.rubles_per_currency["USD"].as_deref(), Some("110"));
+        assert_eq!(status.limits[1].spent, Decimal::from(70_000));
+        assert!(status.limits[1].exceeded);
+        assert!(status.unread_alert.is_some());
+        assert_eq!(
+            fx.get_exchange_rates()
+                .unwrap()
+                .iter()
+                .find(|r| r.id == usd_id)
+                .unwrap()
+                .source,
+            DATA_SOURCE_MANUAL
+        );
+
+        // $230 would raise the original RUB 25,000 limit. Tightening to $200
+        // changes its canonical value to RUB 22,000 and blocks later increases.
+        assert!(repo.lower_limit(24, 23_000, "USD".into()).await.is_err());
+        repo.lower_limit(24, 20_000, "USD".into()).await.unwrap();
+        assert_eq!(
+            repo.status().await.unwrap().limits[0].limit_minor,
+            2_200_000
+        );
+        assert!(repo.lower_limit(24, 2_200_001, "RUB".into()).await.is_err());
+        assert!(repo.lower_limit(24, 1, "EUR".into()).await.is_err());
+        writer.shutdown().await;
+        task.join().await;
     }
 
     #[tokio::test]
@@ -729,11 +943,11 @@ mod tests {
         assert!(pending.is_none());
         assert!(state.limits.iter().all(|limit| limit.exceeded));
 
-        assert!(repo.lower_limit(24, 2_500_001).await.is_err());
-        assert!(repo.lower_limit(24, 0).await.is_err());
-        assert!(repo.lower_limit(48, 1).await.is_err());
-        repo.lower_limit(24, 2_000_000).await.unwrap();
-        assert!(repo.lower_limit(24, 2_000_001).await.is_err());
+        assert!(repo.lower_limit(24, 2_500_001, "RUB".into()).await.is_err());
+        assert!(repo.lower_limit(24, 0, "RUB".into()).await.is_err());
+        assert!(repo.lower_limit(48, 1, "RUB".into()).await.is_err());
+        repo.lower_limit(24, 2_000_000, "RUB".into()).await.unwrap();
+        assert!(repo.lower_limit(24, 2_000_001, "RUB".into()).await.is_err());
         assert_eq!(
             repo.status().await.unwrap().limits[0].limit_minor,
             2_000_000
@@ -842,6 +1056,7 @@ mod tests {
 
             let conn = backup.connect_rusqlite().unwrap();
             if legacy {
+                revert_purchase_fx(&conn);
                 conn.execute_batch(include_str!(
                     "../migrations/2026-12-06-000002_stock_purchase_initial_entry/down.sql"
                 ))

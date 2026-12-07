@@ -23,6 +23,9 @@ pub struct PurchaseAlert {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PurchaseLimitStatus {
+    pub missing_currencies: Vec<String>,
+    /// Values are rubles per unit at the latest stored date, for the editor.
+    pub rubles_per_currency: std::collections::BTreeMap<String, Option<String>>,
     pub limits: Vec<PurchaseLimit>,
     pub unread_alert: Option<PurchaseAlert>,
 }

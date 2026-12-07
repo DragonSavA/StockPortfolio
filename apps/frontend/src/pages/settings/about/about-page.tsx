@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getAppInfo } from "@/adapters";
+import codexLogo from "@/assets/codex.webp";
+import dragonSavALogo from "@/assets/dragonsava.webp";
 import { ExternalLink } from "@/components/external-link";
 import { stockPortfolioIcon, STOCK_PORTFOLIO_NAME } from "@/features/stock-portfolio/branding";
 import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
@@ -99,7 +101,11 @@ export default function AboutSettingsPage() {
           {isStockPortfolioBuild ? (
             <div className="space-y-3">
               <p className="text-muted-foreground text-sm">{t("stock-portfolio:about.tagline")}</p>
-              <p className="font-medium">{t("stock-portfolio:about.credit")}</p>
+              <p className="flex flex-wrap items-center gap-2 font-medium">
+                <img src={dragonSavALogo} alt="" className="size-8 object-contain" />
+                <span>{t("stock-portfolio:about.credit")}</span>
+                <img src={codexLogo} alt="" className="size-8 rounded-md object-contain" />
+              </p>
               <div className="flex flex-wrap gap-3">
                 <Button size="sm" onClick={handleCheckForUpdates} disabled={isCheckingUpdate}>
                   {t("settings:about_check_update_button")}

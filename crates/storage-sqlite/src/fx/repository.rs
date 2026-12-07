@@ -33,6 +33,55 @@ impl FxRepository {
         Self { pool, writer }
     }
 
+    /// Provision local CBR reference pairs without changing existing providers or rates.
+    pub async fn ensure_stock_rub_pairs(&self) -> Result<()> {
+        use wealthfolio_market_data::provider::cbr::{DATA_SOURCE_CBR, RUB_CURRENCY_CODES};
+
+        self.writer
+            .exec_tx(move |tx| {
+                sql_query(
+                    "INSERT OR IGNORE INTO market_data_providers \
+                     (id, name, description, url, priority, enabled) VALUES (?, ?, ?, ?, 15, 1)",
+                )
+                .bind::<diesel::sql_types::Text, _>(DATA_SOURCE_CBR)
+                .bind::<diesel::sql_types::Text, _>("Bank of Russia")
+                .bind::<diesel::sql_types::Text, _>(
+                    "Official daily exchange rates against the ruble",
+                )
+                .bind::<diesel::sql_types::Text, _>("https://www.cbr.ru/currency_base/")
+                .execute(tx.conn())
+                .map_err(StorageError::from)?;
+
+                for code in RUB_CURRENCY_CODES {
+                    let direct = ExchangeRate::make_instrument_key(code, "RUB");
+                    let inverse = ExchangeRate::make_instrument_key("RUB", code);
+                    let exists = assets::table
+                        .filter(assets::instrument_key.eq_any([&direct, &inverse]))
+                        .select(assets::id)
+                        .first::<String>(tx.conn())
+                        .optional()
+                        .map_err(StorageError::from)?
+                        .is_some();
+                    if exists {
+                        continue;
+                    }
+                    let data: InsertableAssetDB =
+                        NewAsset::new_fx_asset(code, "RUB", DATA_SOURCE_CBR).into();
+                    diesel::insert_into(assets::table)
+                        .values(&data)
+                        .execute(tx.conn())
+                        .map_err(StorageError::from)?;
+                    let saved = assets::table
+                        .filter(assets::instrument_key.eq(direct))
+                        .first::<AssetDB>(tx.conn())
+                        .map_err(StorageError::from)?;
+                    tx.insert(&saved)?;
+                }
+                Ok(())
+            })
+            .await
+    }
+
     pub fn get_all_currency_quotes(&self) -> Result<HashMap<String, Vec<Quote>>> {
         let mut conn = get_connection(&self.pool)?;
 

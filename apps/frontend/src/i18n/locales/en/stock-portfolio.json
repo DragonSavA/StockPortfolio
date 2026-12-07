@@ -7,7 +7,10 @@
   },
   "settings": {
     "advancedMode": "Advanced mode",
-    "advancedModeDescription": "Show all sections (some are available only in English)."
+    "advancedModeDescription": "Show all sections (some are available only in English).",
+    "moexSearchPriority": "Prioritize Moscow Exchange in search",
+    "moexSearchPriorityDescription": "Show Moscow Exchange results first when searching for securities.",
+    "cbr": "Bank of Russia"
   },
   "about": {
     "tagline": "Local portfolio tracking for Moscow Exchange stocks.",
@@ -19,13 +22,13 @@
   "purchaseLimits": {
     "title": "Purchase limits",
     "subtitle": "Purchase totals and current limits",
-    "description": "The totals include posted ruble purchases and their fees across all accounts. Each limit can only be lowered.",
+    "description": "The totals include posted stock purchases and their fees across all accounts. Foreign purchases use the saved rate on their trade date or the last rate before it. Each limit can only be lowered.",
     "spentOfLimit": "{{spent}} of {{limit}}",
     "exceeded": "Limit exceeded",
     "lower": "Lower limit",
     "lowerPeriod": "Lower limit ({{period}})",
     "lowerDescription": "{{period}} · current limit {{limit}}. This change is permanent.",
-    "newLimit": "New limit in rubles",
+    "newLimit": "New limit ({{currency}})",
     "confirmLower": "Confirm lower limit",
     "loadFailed": "Could not load purchase limits.",
     "saveFailed": "Could not lower the limit. Check the amount and try again.",
@@ -41,7 +44,11 @@
       "week": "Last 7 days",
       "month": "Last 30 days"
     },
-    "initialEntryExclusions": "CSV purchases and entries saved in the first 24 hours of initial setup are excluded."
+    "initialEntryExclusions": "CSV purchases and entries saved in the first 24 hours of initial setup are excluded.",
+    "currency": "Limit currency",
+    "currencyDescription": "Amounts use the latest saved reference rate. Changing the currency leaves the underlying ruble limits unchanged.",
+    "currencyUnavailable": "No saved rate for {{currency}}. The limits are shown in rubles until the rate is available.",
+    "missingRates": "Some purchases are awaiting exchange rates and are excluded from the totals ({{currencies}})."
   },
   "chart": {
     "loading": "Loading data…"

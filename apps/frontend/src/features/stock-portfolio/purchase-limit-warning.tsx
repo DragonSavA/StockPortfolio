@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAmountFormatting } from "@wealthfolio/ui";
 import { Alert, AlertDescription, AlertTitle } from "@wealthfolio/ui/components/ui/alert";
 import {
   AlertDialog,
@@ -15,13 +14,18 @@ import {
 } from "@wealthfolio/ui/components/ui/alert-dialog";
 import { Button } from "@wealthfolio/ui/components/ui/button";
 import { Icons } from "@wealthfolio/ui/components/ui/icons";
-import { purchaseLimitsQueryKey, purchaseWindowLabel, usePurchaseLimits } from "./purchase-limits";
+import {
+  purchaseLimitsQueryKey,
+  purchaseWindowLabel,
+  usePurchaseLimitCurrency,
+  usePurchaseLimits,
+} from "./purchase-limits";
 
 export function PurchaseLimitWarning({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const { formatAmount } = useAmountFormatting();
   const queryClient = useQueryClient();
   const { data } = usePurchaseLimits();
+  const { formatRubles } = usePurchaseLimitCurrency(data);
   const acknowledgement = useMutation({
     mutationFn: acknowledgeStockPurchaseAlert,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey }),
@@ -78,8 +82,8 @@ export function PurchaseLimitWarning({ className }: { className?: string }) {
                   <span className="font-medium">{t(purchaseWindowLabel[limit.hours])}</span>
                   {" — "}
                   {t("stock-portfolio:purchaseLimits.warningAmounts", {
-                    spent: formatAmount(limit.spent, "RUB"),
-                    limit: formatAmount(limit.limitMinor / 100, "RUB"),
+                    spent: formatRubles(limit.spent),
+                    limit: formatRubles(limit.limitMinor / 100),
                   })}
                 </li>
               ))}

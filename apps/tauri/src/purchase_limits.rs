@@ -49,9 +49,14 @@ pub fn spawn_monitor(
                 }
                 let app_id = handle.config().identifier.clone();
                 let id = alert.id.clone();
-                let submitted = tokio::task::spawn_blocking(move || notify_windows(&app_id, &id))
-                    .await
-                    .is_ok_and(|result| result.is_ok());
+                let russian = context
+                    .settings_service()
+                    .get_settings()
+                    .map_or(true, |settings| settings.language == "ru");
+                let submitted =
+                    tokio::task::spawn_blocking(move || notify_windows(&app_id, &id, russian))
+                        .await
+                        .is_ok_and(|result| result.is_ok());
                 if !submitted {
                     log::warn!("Windows refused a Stock Portfolio purchase limit notification");
                 }
@@ -77,13 +82,18 @@ fn reveal_warning(handle: &AppHandle) {
     }
 }
 
-fn notify_windows(app_id: &str, id: &str) -> windows::core::Result<()> {
+fn notify_windows(app_id: &str, id: &str, russian: bool) -> windows::core::Result<()> {
     let tag: String = id.chars().take(16).collect();
-    crate::windows_toast::show(
-        app_id,
-        "purchase-limits",
-        &tag,
-        "Превышен лимит покупок",
-        "Суммы и периоды указаны в Stock Portfolio.",
-    )
+    let (title, message) = if russian {
+        (
+            "Превышен лимит покупок",
+            "Суммы и периоды указаны в Stock Portfolio.",
+        )
+    } else {
+        (
+            "Purchase limit exceeded",
+            "Open Stock Portfolio for amounts and periods.",
+        )
+    };
+    crate::windows_toast::show(app_id, "purchase-limits", &tag, title, message)
 }

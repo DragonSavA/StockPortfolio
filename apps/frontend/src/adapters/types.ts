@@ -483,6 +483,8 @@ interface PurchaseAlert {
 }
 
 export interface PurchaseLimitStatus {
+  missingCurrencies: string[];
+  rublesPerCurrency: Record<string, string | null>;
   limits: PurchaseLimit[];
   unreadAlert: PurchaseAlert | null;
 }

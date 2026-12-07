@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { QueryKeys } from "@/lib/query-keys";
+import { purchaseLimitsQueryKey } from "./purchase-limits";
 import { stockMarketQueryKey, useStockMarketStatus } from "./stock-market";
 
 export function StockMarketWarning() {
@@ -15,7 +17,11 @@ export function StockMarketWarning() {
   useEffect(() => {
     let disposed = false;
     const refresh = () => {
-      if (!disposed) void queryClient.invalidateQueries({ queryKey: stockMarketQueryKey });
+      if (!disposed) {
+        void queryClient.invalidateQueries({ queryKey: stockMarketQueryKey });
+        void queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey });
+        void queryClient.invalidateQueries({ queryKey: [QueryKeys.EXCHANGE_RATES] });
+      }
     };
     const listening = listenStockMarketChanged(refresh);
     void listening.then(refresh, () => undefined);

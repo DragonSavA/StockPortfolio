@@ -1,25 +1,65 @@
+use std::collections::HashMap;
+use std::sync::OnceLock;
 #[cfg(not(target_os = "linux"))]
 use tauri::menu::PredefinedMenuItem;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 
-pub fn set_menu_visibility<R: Runtime>(
+#[derive(serde::Deserialize)]
+struct MenuLabels {
+    app: String,
+    edit: String,
+    view: String,
+    help: String,
+    settings: String,
+    quit: String,
+    #[cfg(target_os = "macos")]
+    hide: String,
+    #[cfg(target_os = "macos")]
+    hide_others: String,
+    #[cfg(target_os = "macos")]
+    show_all: String,
+    undo: String,
+    redo: String,
+    cut: String,
+    copy: String,
+    paste: String,
+    select_all: String,
+    fullscreen: String,
+    check_update: String,
+    about: String,
+    no_update_title: String,
+    no_update: String,
+    update_failed: String,
+}
+
+fn labels(language: &str) -> &'static MenuLabels {
+    static LABELS: OnceLock<HashMap<String, MenuLabels>> = OnceLock::new();
+    let all = LABELS.get_or_init(|| {
+        serde_json::from_str(include_str!("menu-labels.json"))
+            .expect("compiled-in native menu translations must be valid")
+    });
+    all.get(language).unwrap_or(&all["en"])
+}
+
+pub fn apply_menu<R: Runtime>(
     app: &AppHandle<R>,
     menu_bar_visible: bool,
+    language: &str,
 ) -> Result<(), tauri::Error> {
     // macOS needs its menu for standard editing and application shortcuts.
     if menu_bar_visible || cfg!(target_os = "macos") {
-        app.set_menu(create_menu(app)?)?;
+        app.set_menu(create_menu(app, labels(language))?)?;
     } else {
         app.remove_menu()?;
     }
     Ok(())
 }
 
-pub fn create_menu<R: Runtime>(app: &AppHandle<R>) -> Result<Menu<R>, tauri::Error> {
-    let app_menu = SubmenuBuilder::new(app, "Wealthfolio")
-        .item(&MenuItemBuilder::with_id("open_settings", "Settings...").build(app)?)
+fn create_menu<R: Runtime>(app: &AppHandle<R>, text: &MenuLabels) -> Result<Menu<R>, tauri::Error> {
+    let app_menu = SubmenuBuilder::new(app, text.app.as_str())
+        .item(&MenuItemBuilder::with_id("open_settings", text.settings.as_str()).build(app)?)
         .separator();
     // Only macOS gets the predefined Hide, Hide Others and Show All. On Windows,
     // muda 0.20 shows Hide Others and Show All disabled, and Hide hides the
@@ -28,17 +68,23 @@ pub fn create_menu<R: Runtime>(app: &AppHandle<R>) -> Result<Menu<R>, tauri::Err
     // handle_menu_event.
     #[cfg(target_os = "macos")]
     let app_menu = app_menu
-        .item(&PredefinedMenuItem::hide(app, None)?)
-        .item(&PredefinedMenuItem::hide_others(app, None)?)
-        .item(&PredefinedMenuItem::show_all(app, None)?)
+        .item(&PredefinedMenuItem::hide(app, Some(text.hide.as_str()))?)
+        .item(&PredefinedMenuItem::hide_others(
+            app,
+            Some(text.hide_others.as_str()),
+        )?)
+        .item(&PredefinedMenuItem::show_all(
+            app,
+            Some(text.show_all.as_str()),
+        )?)
         .separator();
     #[cfg(target_os = "linux")]
-    let app_menu = app_menu.item(&MenuItemBuilder::with_id("quit", "Quit").build(app)?);
+    let app_menu = app_menu.item(&MenuItemBuilder::with_id("quit", text.quit.as_str()).build(app)?);
     #[cfg(not(target_os = "linux"))]
-    let app_menu = app_menu.item(&PredefinedMenuItem::quit(app, None)?);
+    let app_menu = app_menu.item(&PredefinedMenuItem::quit(app, Some(text.quit.as_str()))?);
     let app_menu = app_menu.build()?;
 
-    let edit_menu = SubmenuBuilder::new(app, "Edit");
+    let edit_menu = SubmenuBuilder::new(app, text.edit.as_str());
     // On GTK 3, muda 0.20's predefined Cut, Copy, Paste and Select All only work
     // through libxdo, which isn't enabled, so Linux handles them in
     // handle_menu_event too. They get no accelerators: WebKitGTK and the data
@@ -47,46 +93,46 @@ pub fn create_menu<R: Runtime>(app: &AppHandle<R>) -> Result<Menu<R>, tauri::Err
     #[cfg(target_os = "linux")]
     let edit_menu = edit_menu
         .item(
-            &MenuItemBuilder::with_id("Undo", "Undo")
+            &MenuItemBuilder::with_id("Undo", text.undo.as_str())
                 .accelerator("Ctrl+Z")
                 .build(app)?,
         )
         .item(
-            &MenuItemBuilder::with_id("Redo", "Redo")
+            &MenuItemBuilder::with_id("Redo", text.redo.as_str())
                 .accelerator("Ctrl+Shift+Z")
                 .build(app)?,
         )
         .separator()
-        .item(&MenuItemBuilder::with_id("Cut", "Cut").build(app)?)
-        .item(&MenuItemBuilder::with_id("Copy", "Copy").build(app)?)
-        .item(&MenuItemBuilder::with_id("Paste", "Paste").build(app)?)
-        .item(&MenuItemBuilder::with_id("SelectAll", "Select All").build(app)?);
+        .item(&MenuItemBuilder::with_id("Cut", text.cut.as_str()).build(app)?)
+        .item(&MenuItemBuilder::with_id("Copy", text.copy.as_str()).build(app)?)
+        .item(&MenuItemBuilder::with_id("Paste", text.paste.as_str()).build(app)?)
+        .item(&MenuItemBuilder::with_id("SelectAll", text.select_all.as_str()).build(app)?);
     #[cfg(not(target_os = "linux"))]
     let edit_menu = edit_menu
-        .item(&PredefinedMenuItem::undo(app, None)?)
-        .item(&PredefinedMenuItem::redo(app, None)?)
+        .item(&PredefinedMenuItem::undo(app, Some(text.undo.as_str()))?)
+        .item(&PredefinedMenuItem::redo(app, Some(text.redo.as_str()))?)
         .separator()
-        .item(&PredefinedMenuItem::cut(app, None)?)
-        .item(&PredefinedMenuItem::copy(app, None)?)
-        .item(&PredefinedMenuItem::paste(app, None)?)
-        .item(&PredefinedMenuItem::select_all(app, None)?);
+        .item(&PredefinedMenuItem::cut(app, Some(text.cut.as_str()))?)
+        .item(&PredefinedMenuItem::copy(app, Some(text.copy.as_str()))?)
+        .item(&PredefinedMenuItem::paste(app, Some(text.paste.as_str()))?)
+        .item(&PredefinedMenuItem::select_all(
+            app,
+            Some(text.select_all.as_str()),
+        )?);
     let edit_menu = edit_menu.build()?;
 
-    let view_menu = SubmenuBuilder::new(app, "View")
+    let view_menu = SubmenuBuilder::new(app, text.view.as_str())
         .item(
-            &MenuItemBuilder::with_id("toggle_fullscreen", "Toggle Fullscreen")
+            &MenuItemBuilder::with_id("toggle_fullscreen", text.fullscreen.as_str())
                 .accelerator("F11")
                 .build(app)?,
         )
         .build()?;
 
-    let help_menu = SubmenuBuilder::new(app, "Help")
-        .item(&MenuItemBuilder::with_id("report_issue", "Report Issue").build(app)?)
+    let help_menu = SubmenuBuilder::new(app, text.help.as_str())
+        .item(&MenuItemBuilder::with_id("check_for_update", text.check_update.as_str()).build(app)?)
         .separator()
-        // Add the new menu item for checking updates
-        .item(&MenuItemBuilder::with_id("check_for_update", "Check for Update").build(app)?)
-        .separator()
-        .item(&MenuItemBuilder::with_id("show_about_dialog", "About Wealthfolio").build(app)?)
+        .item(&MenuItemBuilder::with_id("show_about_dialog", text.about.as_str()).build(app)?)
         .build()?;
 
     let menu = MenuBuilder::new(app)
@@ -123,12 +169,6 @@ pub fn handle_menu_event(app: &AppHandle, event_id: &str) {
                 });
             }
         }
-        "report_issue" => {
-            app.dialog()
-                .message("If you encounter any issues, please email us at support@wealthfolio.app")
-                .title("Report Issue")
-                .show(|_| {});
-        }
         "toggle_fullscreen" => {
             if let Some(window) = app.get_webview_window("main") {
                 if let Ok(is_fullscreen) = window.is_fullscreen() {
@@ -140,6 +180,11 @@ pub fn handle_menu_event(app: &AppHandle, event_id: &str) {
             }
         }
         "check_for_update" => {
+            let text = app
+                .try_state::<crate::profiles::NativeProfiles>()
+                .and_then(|profiles| profiles.try_context())
+                .and_then(|context| context.settings_service().get_settings().ok())
+                .map_or_else(|| labels("en"), |settings| labels(&settings.language));
             let app_handle = app.clone();
             tauri::async_runtime::spawn(async move {
                 match crate::updater::check_for_update(app_handle.clone()).await {
@@ -151,33 +196,26 @@ pub fn handle_menu_event(app: &AppHandle, event_id: &str) {
                         // Already up-to-date - show native dialog
                         app_handle
                             .dialog()
-                            .message("You're already running the latest version of Wealthfolio.")
-                            .title("No Updates Available")
+                            .message(text.no_update.as_str())
+                            .title(text.no_update_title.as_str())
                             .show(|_| {});
                     }
                     Err(e) => {
                         // Error - show native dialog
                         app_handle
                             .dialog()
-                            .message(native_dialog_text(&format!(
-                                "Failed to check for updates: {}",
-                                e
-                            )))
-                            .title("Update Check Failed")
+                            .message(native_dialog_text(&e.to_string()))
+                            .title(text.update_failed.as_str())
                             .show(|_| {});
                     }
                 }
             });
         }
         "show_about_dialog" => {
-            let package_info = app.package_info();
-            let app_name = &package_info.name;
-            let app_version = &package_info.version.to_string();
-            let message = format!("{} version {}", app_name, app_version);
-            app.dialog()
-                .message(message)
-                .title(format!("About {}", app_name))
-                .show(|_| {});
+            if let Some(window) = app.get_webview_window("main") {
+                let payload = serde_json::json!({ "route": "/settings/about" });
+                let _ = window.emit("navigate-to-route", payload);
+            }
         }
         _ => {}
     }

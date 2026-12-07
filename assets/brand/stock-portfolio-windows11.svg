@@ -3,4 +3,5 @@
   <rect x=".5" y=".5" width="135" height="31" rx="8" fill="#102523" stroke="#34615a"/>
   <path d="M12 9h6v6h-6zm8 0h6v6h-6zm-8 8h6v6h-6zm8 0h6v6h-6z" fill="#6de0bf"/>
   <text x="34" y="20.5" fill="#e1f6ef" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Windows 11 x64</text>
+  <path d="M125 30v-3h4v-3h5a8 8 0 0 1-7 6z" fill="#ff0000"/>
 </svg>

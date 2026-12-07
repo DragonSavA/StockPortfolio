@@ -76,6 +76,7 @@ export function ExchangeRatesSettings() {
           }
           const names: Record<string, string> = {
             YAHOO: "Yahoo Finance",
+            CBR: t("stock-portfolio:settings.cbr"),
             ALPHA_VANTAGE: "Alpha Vantage",
             MANUAL: t("settings:fx_source_manual"),
             CUSTOM_SCRAPER: t("settings:fx_source_custom"),

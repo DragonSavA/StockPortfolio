@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { getStockPurchaseLimits } from "@/adapters";
+import { getStockPurchaseLimits, type PurchaseLimitStatus } from "@/adapters";
+import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useAmountFormatting } from "@wealthfolio/ui";
 
 export const purchaseLimitsQueryKey = ["stock-purchase-limits"] as const;
 
@@ -15,4 +17,17 @@ export function usePurchaseLimits() {
     queryKey: purchaseLimitsQueryKey,
     queryFn: getStockPurchaseLimits,
   });
+}
+
+export function usePurchaseLimitCurrency(data: PurchaseLimitStatus | undefined) {
+  const { formatAmount } = useAmountFormatting();
+  const [currency, setCurrency] = usePersistentState(
+    "stock-portfolio.purchase-limit-currency",
+    "RUB",
+  );
+  const rate = currency === "RUB" ? 1 : Number(data?.rublesPerCurrency[currency]);
+  const hasRate = Number.isFinite(rate) && rate > 0;
+  const formatRubles = (rubles: string | number) =>
+    hasRate ? formatAmount(Number(rubles) / rate, currency) : formatAmount(rubles, "RUB");
+  return { currency, setCurrency, rate, hasRate, formatRubles };
 }

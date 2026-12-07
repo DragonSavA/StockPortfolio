@@ -78,8 +78,8 @@ mod desktop {
     use super::*;
 
     /// Sets up the application menu and its event handler.
-    pub fn setup_menu(handle: &AppHandle, menu_bar_visible: bool) {
-        if let Err(e) = menu::set_menu_visibility(handle, menu_bar_visible) {
+    pub fn setup_menu(handle: &AppHandle, menu_bar_visible: bool, language: &str) {
+        if let Err(e) = menu::apply_menu(handle, menu_bar_visible, language) {
             error!("Failed to apply menu visibility: {}", e);
         }
 
@@ -108,13 +108,11 @@ mod desktop {
                 .state::<profile_startup::ProfileStartup>()
                 .initialize(&handle)
                 .await;
-            let menu_bar_visible = context
+            let settings = context
                 .as_ref()
                 .ok()
                 .and_then(|context| context.as_ref())
-                .and_then(|context| context.settings_service().get_settings().ok())
-                .map(|settings| settings.menu_bar_visible)
-                .unwrap_or(true);
+                .and_then(|context| context.settings_service().get_settings().ok());
             if let Err(error) = &context {
                 // Keep the window open so the recovery gate can show the error.
                 error!("Failed to open the database: {}", error);
@@ -123,7 +121,13 @@ mod desktop {
             // Install the native menu and its handlers once, on the main thread,
             // after initialization has resolved the menu visibility setting.
             if let Err(error) = handle.run_on_main_thread(move || {
-                setup_menu(&ready_handle, menu_bar_visible);
+                let visible = settings
+                    .as_ref()
+                    .is_none_or(|settings| settings.menu_bar_visible);
+                let language = settings
+                    .as_ref()
+                    .map_or("en", |settings| settings.language.as_str());
+                setup_menu(&ready_handle, visible, language);
                 // Preserve readiness notifications on failure too; the recovery
                 // gate reads the runtime's stored status. On success, frontend
                 // startup hooks own the initial portfolio update and update check.

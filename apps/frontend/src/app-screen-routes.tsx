@@ -104,7 +104,7 @@ export const AppScreenRoutes = memo(function AppScreenRoutes({ location }: AppSc
       <Route path="activities/transfers" element={<TransferReviewPage />} />
       <Route path="holdings" element={<HoldingsPage />} />
       <Route path="holdings/:assetId" element={<AssetProfilePage />} />
-      {isStockPortfolioBuild && <Route path="securities" element={<AssetsPage />} />}
+      {isStockPortfolioBuild && <Route path="securities" element={<AssetsPage standalone />} />}
       <Route path="import" element={<ActivityImportPage />} />
       <Route path="accounts/:id" element={<AccountPage />} />
       <Route path="income" element={<Navigate to="/insights?tab=income" replace />} />

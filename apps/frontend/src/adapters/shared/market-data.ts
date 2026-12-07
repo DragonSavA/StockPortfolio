@@ -14,13 +14,18 @@ import type { QuoteImport } from "@/lib/types/quote-import";
 import type { MarketDataProviderSetting } from "../types";
 
 import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
-import { prioritizeMoexSearchResults } from "@/features/stock-portfolio/security-search";
+import {
+  isMoexSearchPriorityEnabled,
+  prioritizeMoexSearchResults,
+} from "@/features/stock-portfolio/security-search";
 import { invoke, logger } from "./platform";
 
 export const searchTicker = async (query: string): Promise<SymbolSearchResult[]> => {
   try {
     const results = await invoke<SymbolSearchResult[]>("search_symbol", { query });
-    return isStockPortfolioBuild ? prioritizeMoexSearchResults(results, query) : results;
+    return isStockPortfolioBuild && isMoexSearchPriorityEnabled()
+      ? prioritizeMoexSearchResults(results, query)
+      : results;
   } catch (error) {
     logger.error("Error searching for ticker.");
     throw error;

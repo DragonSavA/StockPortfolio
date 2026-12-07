@@ -2,6 +2,9 @@ import { Separator } from "@wealthfolio/ui/components/ui/separator";
 import { Switch } from "@wealthfolio/ui/components/ui/switch";
 import { isStockPortfolioBuild } from "@/features/stock-portfolio/build";
 import { useStockPortfolioMode } from "@/features/stock-portfolio/mode";
+import { MOEX_SEARCH_PRIORITY_PREFERENCE } from "@/features/stock-portfolio/security-search";
+import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlatform } from "@/hooks/use-platform";
@@ -12,6 +15,40 @@ import { DatabaseEncryptionSettings } from "./database-encryption-settings";
 import { ExchangeRatesSettings } from "./exchange-rates/exchange-rates-settings";
 import { LanguageRegionSettings } from "./language-region-settings";
 import { ReturnMethodSettings } from "./return-method-settings";
+
+function MoexSearchSettings() {
+  const { t } = useTranslation();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const [enabled, setEnabled] = usePersistentState(MOEX_SEARCH_PRIORITY_PREFERENCE, true);
+
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="space-y-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {t("stock-portfolio:settings.moexSearchPriority")}
+        </label>
+        <p id={`${id}-description`} className="text-muted-foreground text-sm">
+          {t("stock-portfolio:settings.moexSearchPriorityDescription")}
+        </p>
+      </div>
+      <Switch
+        id={id}
+        aria-describedby={`${id}-description`}
+        checked={enabled}
+        onCheckedChange={(checked) => {
+          setEnabled(checked);
+          void queryClient.invalidateQueries({
+            predicate: ({ queryKey }) =>
+              ["ticker-search", "symbol-ticker-search", "benchmark-ticker-search"].some(
+                (key) => key === queryKey[0],
+              ),
+          });
+        }}
+      />
+    </div>
+  );
+}
 
 export default function GeneralSettingsPage() {
   const { t } = useTranslation();
@@ -44,6 +81,7 @@ export default function GeneralSettingsPage() {
           />
         </div>
       )}
+      {isStockPortfolioBuild && <MoexSearchSettings />}
       <BaseCurrencySettings />
       <LanguageRegionSettings />
       {!isBasicMode && (

@@ -23,6 +23,7 @@ import { useIsCompactTableViewport } from "@/hooks/use-platform";
 import { useSyncMarketDataMutation } from "@/hooks/use-sync-market-data";
 import { useSettingsContext } from "@/lib/settings-provider";
 import type { LatestQuoteSnapshot } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { SettingsHeader } from "../settings/settings-header";
 import { AssetEditSheet } from "./asset-edit-sheet";
 import { isExpiredOptionAsset, ParsedAsset, toParsedAsset } from "./asset-utils";
@@ -35,7 +36,7 @@ import { useLatestQuotes } from "./hooks/use-latest-quotes";
 
 const NO_QUOTES: Record<string, LatestQuoteSnapshot> = {};
 
-export default function AssetsPage() {
+export default function AssetsPage({ standalone = false }: { standalone?: boolean }) {
   const { t } = useTranslation();
   const { isBasicMode } = useStockPortfolioMode();
   const { assets, isLoading } = useAssets();
@@ -87,7 +88,7 @@ export default function AssetsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", standalone && "pe-4 pt-4 md:pe-6")}>
       <SettingsHeader
         heading={t("settings:nav.items.securities")}
         text={t("asset:securities.subtitle")}

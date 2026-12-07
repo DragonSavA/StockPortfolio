@@ -205,6 +205,17 @@ impl RulesResolver {
                     symbol: Arc::from(format!("{}{}=X", base, quote)),
                 })
             }
+            crate::provider::cbr::DATA_SOURCE_CBR
+                if (quote.as_ref() == "RUB"
+                    && crate::provider::cbr::RUB_CURRENCY_CODES.contains(&base.as_ref()))
+                    || (base.as_ref() == "RUB"
+                        && crate::provider::cbr::RUB_CURRENCY_CODES.contains(&quote.as_ref())) =>
+            {
+                Some(ProviderInstrument::FxPair {
+                    from: base.clone(),
+                    to: quote.clone(),
+                })
+            }
             "ALPHA_VANTAGE" => {
                 // AlphaVantage uses from/to pair
                 Some(ProviderInstrument::FxPair {

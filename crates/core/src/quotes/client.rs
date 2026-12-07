@@ -35,6 +35,7 @@ use crate::quotes::constants::*;
 use crate::quotes::model::SymbolSearchResult;
 use crate::quotes::Quote;
 use crate::secrets::SecretStore;
+use wealthfolio_market_data::provider::cbr::CbrProvider;
 use wealthfolio_market_data::provider::moex::MoexPriceReference;
 
 use wealthfolio_market_data::{
@@ -242,6 +243,10 @@ impl MarketDataClient {
                 fixture_dir,
                 DATA_SOURCE_MOEX,
             )))),
+            DATA_SOURCE_CBR => Ok(Some(Arc::new(FixtureProvider::new_for_provider(
+                fixture_dir,
+                DATA_SOURCE_CBR,
+            )))),
             DATA_SOURCE_MARKET_DATA_APP
             | DATA_SOURCE_ALPHA_VANTAGE
             | DATA_SOURCE_METAL_PRICE_API
@@ -332,6 +337,9 @@ impl MarketDataClient {
                 // Indian mutual fund NAVs from AMFI (no API key)
                 Ok(Some(Arc::new(AmfiProvider::new())))
             }
+            DATA_SOURCE_CBR => Ok(Some(Arc::new(
+                CbrProvider::new().map_err(MarketDataClientError::from)?,
+            ))),
             DATA_SOURCE_MOEX => {
                 // Moscow Exchange shares, DRs and ETFs via the public ISS API (no API key)
                 Ok(Some(Arc::new(MoexProvider::new())))

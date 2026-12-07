@@ -75,19 +75,14 @@ pub async fn update_settings(
     let base_currency_changed = updated_settings.base_currency != previous_base_currency;
     let timezone_changed = updated_settings.timezone != previous_timezone;
 
-    if let Some(menu_visible) = settings_update.menu_bar_visible {
-        #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "macos")))]
-        {
-            if let Err(e) = crate::menu::set_menu_visibility(&handle, menu_visible) {
-                debug!("Failed to apply menu visibility: {}", e);
-            }
-        }
-
-        // macOS keeps its menu installed (see `desktop::setup_menu` in lib.rs).
-        #[cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))]
-        {
-            let _ = menu_visible;
-            debug!("Menu bar visibility toggling is not supported on macOS or mobile runtimes.");
+    #[cfg(desktop)]
+    if settings_update.menu_bar_visible.is_some() || settings_update.language.is_some() {
+        if let Err(e) = crate::menu::apply_menu(
+            &handle,
+            updated_settings.menu_bar_visible,
+            &updated_settings.language,
+        ) {
+            debug!("Failed to apply native menu settings: {}", e);
         }
     }
 

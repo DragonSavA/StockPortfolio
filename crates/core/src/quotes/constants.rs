@@ -14,8 +14,9 @@ pub const DATA_SOURCE_BOERSE_FRANKFURT: &str = "BOERSE_FRANKFURT";
 pub const DATA_SOURCE_AMFI: &str = "AMFI";
 pub const DATA_SOURCE_MOEX: &str = "MOEX";
 pub const DATA_SOURCE_BROKER: &str = "BROKER";
+pub use wealthfolio_market_data::provider::cbr::DATA_SOURCE_CBR;
 pub use wealthfolio_market_data::provider::DATA_SOURCE_CUSTOM_SCRAPER;
-pub const MARKET_DATA_PROVIDER_IDS: [&str; 11] = [
+pub const MARKET_DATA_PROVIDER_IDS: [&str; 12] = [
     DATA_SOURCE_YAHOO,
     DATA_SOURCE_ALPHA_VANTAGE,
     DATA_SOURCE_MARKET_DATA_APP,
@@ -26,6 +27,7 @@ pub const MARKET_DATA_PROVIDER_IDS: [&str; 11] = [
     DATA_SOURCE_BOERSE_FRANKFURT,
     DATA_SOURCE_AMFI,
     DATA_SOURCE_MOEX,
+    DATA_SOURCE_CBR,
     DATA_SOURCE_CUSTOM_SCRAPER,
 ];
 

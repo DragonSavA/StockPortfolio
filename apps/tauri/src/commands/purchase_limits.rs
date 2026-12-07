@@ -13,11 +13,16 @@ pub async fn lower_stock_purchase_limit(
     state: ProfileAccess,
     hours: i32,
     limit_minor: i32,
+    currency: Option<String>,
 ) -> Result<(), String> {
     Ok(state
         .context()?
         .purchase_limits
-        .lower_limit(hours, limit_minor)
+        .lower_limit(
+            hours,
+            limit_minor,
+            currency.unwrap_or_else(|| "RUB".to_string()),
+        )
         .await?)
 }
 

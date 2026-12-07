@@ -28,6 +28,8 @@ it("keeps the active warning after acknowledgement and clears it on a later refr
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const limit = { hours: 24 as const, limitMinor: 2_500_000, spent: "26000", exceeded: true };
   let status: PurchaseLimitStatus = {
+    rublesPerCurrency: {},
+    missingCurrencies: [],
     limits: [limit],
     unreadAlert: { id: "alert-1", occurredAt: "2026-12-05T21:15:00Z", windows: [limit] },
   };
@@ -60,7 +62,7 @@ it("keeps the active warning after acknowledgement and clears it on a later refr
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByRole("alert")).toHaveTextContent("Превышен лимит покупок");
 
-  status = { limits: [{ ...limit, spent: "0", exceeded: false }], unreadAlert: null };
+  status = { ...status, limits: [{ ...limit, spent: "0", exceeded: false }], unreadAlert: null };
   notify();
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });

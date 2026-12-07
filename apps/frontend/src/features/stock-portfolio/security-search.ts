@@ -1,4 +1,15 @@
 import type { SymbolSearchResult } from "@/lib/types";
+import { readProfilePreference } from "@/hooks/use-persistent-state";
+
+export const MOEX_SEARCH_PRIORITY_PREFERENCE = "stock-portfolio.prioritize-moex-search";
+
+export function isMoexSearchPriorityEnabled(): boolean {
+  try {
+    return readProfilePreference(MOEX_SEARCH_PRIORITY_PREFERENCE) !== "false";
+  } catch {
+    return true;
+  }
+}
 
 function moexSearchRank(result: SymbolSearchResult, query: string): number {
   const market = result.canonicalExchangeMic ?? result.exchangeMic;

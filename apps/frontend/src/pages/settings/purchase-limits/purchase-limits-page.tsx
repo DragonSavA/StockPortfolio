@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useAmountFormatting, useNumericDraft } from "@wealthfolio/ui";
+import { getCurrencyDisplayName, useNumericDraft } from "@wealthfolio/ui";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,30 +14,47 @@ import {
 import { Button } from "@wealthfolio/ui/components/ui/button";
 import { Input } from "@wealthfolio/ui/components/ui/input";
 import { Label } from "@wealthfolio/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@wealthfolio/ui/components/ui/select";
 import { Separator } from "@wealthfolio/ui/components/ui/separator";
 import { Spinner } from "@wealthfolio/ui/components/ui/spinner";
 import { lowerStockPurchaseLimit, type PurchaseLimit, type PurchaseWindowHours } from "@/adapters";
 import {
   purchaseLimitsQueryKey,
   purchaseWindowLabel,
+  usePurchaseLimitCurrency,
   usePurchaseLimits,
 } from "@/features/stock-portfolio/purchase-limits";
 import { SettingsHeader } from "../settings-header";
 
-function LowerLimitDialog({ limit, onClose }: { limit: PurchaseLimit; onClose: () => void }) {
+interface LowerLimitDialogProps {
+  limit: PurchaseLimit;
+  currency: string;
+  rate: number;
+  formatRubles: (rubles: string | number) => string;
+  onClose: () => void;
+}
+
+function LowerLimitDialog({ limit, currency, rate, formatRubles, onClose }: LowerLimitDialogProps) {
   const { t } = useTranslation();
-  const { formatAmount } = useAmountFormatting();
   const queryClient = useQueryClient();
-  const draft = useNumericDraft(limit.limitMinor / 100, { maximumFractionDigits: 2 });
+  const digits = currency === "JPY" ? 0 : 2;
+  const draft = useNumericDraft(undefined, { maximumFractionDigits: digits });
   const result = draft.result;
   const minor = result.status === "valid" ? Math.round(result.value * 100) : 0;
   const canLower =
     result.status === "valid" &&
     minor > 0 &&
-    minor < limit.limitMinor &&
-    minor / 100 === result.value;
+    minor / 100 === result.value &&
+    Math.floor(minor * rate) < limit.limitMinor;
   const save = useMutation({
-    mutationFn: () => lowerStockPurchaseLimit(limit.hours, minor),
+    mutationFn: () => lowerStockPurchaseLimit(limit.hours, minor, currency),
+    onError: () => queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: purchaseLimitsQueryKey });
       onClose();
@@ -52,7 +69,7 @@ function LowerLimitDialog({ limit, onClose }: { limit: PurchaseLimit; onClose: (
           <AlertDialogDescription>
             {t("stock-portfolio:purchaseLimits.lowerDescription", {
               period: t(purchaseWindowLabel[limit.hours]),
-              limit: formatAmount(limit.limitMinor / 100, "RUB"),
+              limit: formatRubles(limit.limitMinor / 100),
             })}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -65,7 +82,7 @@ function LowerLimitDialog({ limit, onClose }: { limit: PurchaseLimit; onClose: (
         >
           <div className="space-y-2">
             <Label htmlFor="stock-purchase-limit-amount">
-              {t("stock-portfolio:purchaseLimits.newLimit")}
+              {t("stock-portfolio:purchaseLimits.newLimit", { currency })}
             </Label>
             <Input
               id="stock-purchase-limit-amount"
@@ -93,9 +110,10 @@ function LowerLimitDialog({ limit, onClose }: { limit: PurchaseLimit; onClose: (
 }
 
 export default function PurchaseLimitsPage() {
-  const { t } = useTranslation();
-  const { formatAmount } = useAmountFormatting();
+  const { t, i18n } = useTranslation();
   const { data, isPending, isError, refetch } = usePurchaseLimits();
+  const { currency, setCurrency, rate, hasRate, formatRubles } = usePurchaseLimitCurrency(data);
+  const currencies = ["RUB", ...Object.keys(data?.rublesPerCurrency ?? {})];
   const [selectedPeriod, setSelectedPeriod] = useState<PurchaseWindowHours>();
   const selected = data?.limits.find((limit) => limit.hours === selectedPeriod);
 
@@ -107,6 +125,39 @@ export default function PurchaseLimitsPage() {
         {t("stock-portfolio:purchaseLimits.description")}{" "}
         {t("stock-portfolio:purchaseLimits.initialEntryExclusions")}
       </p>
+      {data && (
+        <div className="space-y-2">
+          <Label htmlFor="stock-limit-currency">
+            {t("stock-portfolio:purchaseLimits.currency")}
+          </Label>
+          <Select value={currency} onValueChange={(value) => value && setCurrency(value)}>
+            <SelectTrigger id="stock-limit-currency" className="w-full sm:w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {currencies.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {getCurrencyDisplayName(code, i18n.resolvedLanguage ?? i18n.language, t)} ({code})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {currency !== "RUB" && (
+            <p className="text-muted-foreground text-sm" role="status">
+              {hasRate
+                ? t("stock-portfolio:purchaseLimits.currencyDescription")
+                : t("stock-portfolio:purchaseLimits.currencyUnavailable", { currency })}
+            </p>
+          )}
+          {data.missingCurrencies.length > 0 && (
+            <p className="text-muted-foreground text-sm" role="status">
+              {t("stock-portfolio:purchaseLimits.missingRates", {
+                currencies: data.missingCurrencies.join(", "),
+              })}
+            </p>
+          )}
+        </div>
+      )}
       {isPending && <Spinner />}
       {isError && (
         <p className="text-destructive flex flex-wrap items-center gap-2 text-sm" role="alert">
@@ -125,8 +176,8 @@ export default function PurchaseLimitsPage() {
                 <h2 className="font-medium">{period}</h2>
                 <p className="text-muted-foreground text-sm tabular-nums">
                   {t("stock-portfolio:purchaseLimits.spentOfLimit", {
-                    spent: formatAmount(limit.spent, "RUB"),
-                    limit: formatAmount(limit.limitMinor / 100, "RUB"),
+                    spent: formatRubles(limit.spent),
+                    limit: formatRubles(limit.limitMinor / 100),
                   })}
                 </p>
                 {limit.exceeded && (
@@ -138,7 +189,7 @@ export default function PurchaseLimitsPage() {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={limit.limitMinor <= 1}
+                disabled={!hasRate || limit.limitMinor <= 1}
                 aria-label={t("stock-portfolio:purchaseLimits.lowerPeriod", { period })}
                 onClick={() => setSelectedPeriod(limit.hours)}
               >
@@ -148,8 +199,15 @@ export default function PurchaseLimitsPage() {
           );
         })}
       </ul>
-      {selected && (
-        <LowerLimitDialog limit={selected} onClose={() => setSelectedPeriod(undefined)} />
+      {selected && hasRate && (
+        <LowerLimitDialog
+          key={`${selected.hours}-${currency}`}
+          limit={selected}
+          currency={currency}
+          rate={rate}
+          formatRubles={formatRubles}
+          onClose={() => setSelectedPeriod(undefined)}
+        />
       )}
     </div>
   );
