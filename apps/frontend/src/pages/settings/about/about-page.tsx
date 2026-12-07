@@ -105,13 +105,13 @@ export default function AboutSettingsPage() {
                   {t("settings:about_check_update_button")}
                 </Button>
                 <ExternalLink
-                  href="https://github.com/DragonSavA/wealthfolio/releases"
+                  href="https://github.com/DragonSavA/StockPortfolio/releases"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   {t("stock-portfolio:about.releases")}
                 </ExternalLink>
                 <ExternalLink
-                  href="https://github.com/DragonSavA/wealthfolio"
+                  href="https://github.com/DragonSavA/StockPortfolio"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   {t("stock-portfolio:about.repository")}

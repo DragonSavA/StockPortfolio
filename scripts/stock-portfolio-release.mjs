@@ -2,7 +2,7 @@ import { appendFileSync, readdirSync, readFileSync, renameSync, writeFileSync } 
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const releaseRepository = "https://github.com/DragonSavA/wealthfolio/releases";
+const releaseRepository = "https://github.com/DragonSavA/StockPortfolio/releases";
 const releaseFeed = releaseRepository + "/latest/download/latest.json";
 const numeric = "(?:0|[1-9][0-9]*)";
 const releaseTag = new RegExp(

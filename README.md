@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DragonSavA/wealthfolio/releases/latest"><strong>Скачать установщик</strong></a> ·
-  <a href="https://github.com/DragonSavA/wealthfolio/actions/workflows/build-windows.yml">Пробные сборки</a> ·
+  <a href="https://github.com/DragonSavA/StockPortfolio/releases/latest"><strong>Скачать установщик</strong></a> ·
+  <a href="https://github.com/DragonSavA/StockPortfolio/actions/workflows/build-windows.yml">Пробные сборки</a> ·
   <a href="https://github.com/wealthfolio/wealthfolio">Исходный проект Wealthfolio</a>
 </p>
 
@@ -66,14 +66,14 @@ pnpm tauri signer generate -w "$HOME\stock-portfolio-update.key"
 
 В **Settings → Secrets and variables → Actions** добавьте переменную `STOCK_PORTFOLIO_UPDATER_PUBLIC_KEY` с содержимым файла `.pub`, секрет `TAURI_SIGNING_PRIVATE_KEY` с содержимым приватного файла и секрет `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` с паролем ключа. Храните этот ключ для следующих выпусков. [Подпись обновлений Tauri](https://v2.tauri.app/plugin/updater/)
 
-После попадания нужного коммита в форк отправьте тег. Первый запланированный выпуск — `v.3.13.2-ext.1`.
+После отправки нужного коммита в форк пометьте его тегом новой версии. Для первого опубликованного выпуска используйте `v3.13.2-ext.2`.
 
 ```powershell
-git tag -a v.3.13.2-ext.1 -m "Stock Portfolio 3.13.2-ext.1"
-git push origin v.3.13.2-ext.1
+git tag -a v3.13.2-ext.2 -m "Stock Portfolio 3.13.2-ext.2"
+git push origin v3.13.2-ext.2
 ```
 
-Workflow принимает `v.3.13.2`, `v3.13.2` и теги с суффиксом SemVer. После успешной сборки он публикует установщик, подпись и `latest.json`. Для следующих выпусков используйте возрастающие версии.
+Теги обрабатывает workflow **Build Windows Installer**. Он принимает `v.3.13.2`, `v3.13.2` и теги с суффиксом SemVer. После успешной сборки публикуются установщик, подпись и `latest.json`. Если тег уже занят черновиком с файлами другого проекта или платформы, пометьте исправленный коммит новым тегом. Для следующих выпусков используйте возрастающие версии.
 
 </details>
 

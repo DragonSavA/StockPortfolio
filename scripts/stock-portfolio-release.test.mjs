@@ -21,7 +21,7 @@ test("tagged builds require a pinned key and branch artifacts can omit it", () =
   assert.equal(tagged.plugins.updater.pubkey, "public-key");
   assert.equal(tagged.plugins.updater.requireSignedVersion, true);
   assert.deepEqual(tagged.plugins.updater.endpoints, [
-    "https://github.com/DragonSavA/wealthfolio/releases/latest/download/latest.json",
+    "https://github.com/DragonSavA/StockPortfolio/releases/latest/download/latest.json",
   ]);
   assert.equal(tagged.bundle.createUpdaterArtifacts, true);
 });
@@ -36,8 +36,12 @@ test("the update manifest targets the signed installer in the tagged release", (
     date,
   );
   assert.equal(manifest.version, "3.13.2-ext.1");
+  assert.equal(
+    manifest.changelog_url,
+    "https://github.com/DragonSavA/StockPortfolio/releases/tag/v.3.13.2-ext.1",
+  );
   assert.deepEqual(manifest.platforms["windows-x86_64"], {
     signature: "signature",
-    url: "https://github.com/DragonSavA/wealthfolio/releases/download/v.3.13.2-ext.1/Stock%20Portfolio%20setup.exe",
+    url: "https://github.com/DragonSavA/StockPortfolio/releases/download/v.3.13.2-ext.1/Stock%20Portfolio%20setup.exe",
   });
 });

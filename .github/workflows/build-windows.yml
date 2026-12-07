@@ -99,7 +99,8 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.repository == 'DragonSavA/wealthfolio' && needs.build.outputs.release_version != ''
+    # Repository ID stays valid when the fork is renamed.
+    if: github.repository_id == '1484785027' && needs.build.outputs.release_version != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -116,11 +117,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists."
-            exit 0
+          installer="StockPortfolio_${RELEASE_VERSION}_x64-setup.exe"
+          assets=("release/$installer" "release/$installer.sig" release/latest.json)
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          expected="$(jq -cn --arg installer "$installer" '[$installer, ($installer + ".sig"), "latest.json"]')"
+
+          if release="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null)"; then
+            if jq -e '.isDraft' <<< "$release" >/dev/null; then
+              if ! jq -e --argjson expected "$expected" '([.assets[].name] - $expected | length) == 0' <<< "$release" >/dev/null; then
+                echo "::error::Existing draft contains unrelated assets. Push a new version tag on the fixed commit."
+                exit 1
+              fi
+              gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+              exit 0
+            fi
+            if jq -e --argjson expected "$expected" '($expected - [.assets[].name] | length) == 0' <<< "$release" >/dev/null; then
+              echo "Signed Windows release already published."
+              exit 0
+            fi
+            echo "::error::Published release is missing the signed Windows files. Push a new version tag."
+            exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" release/*.exe release/*.exe.sig release/latest.json \
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest --generate-notes \
             --title "Stock Portfolio $RELEASE_VERSION" \
-            --notes 'Скачайте x64-установщик `.exe` из вложений и запустите его. При первом запуске выберите оформление и добавьте брокерский счёт. Обновления доступны через **Настройки → О программе**. [Руководство](https://github.com/DragonSavA/wealthfolio#stock-portfolio)'
+            --notes 'Скачайте x64-установщик `.exe` из вложений и запустите его. При первом запуске выберите оформление и добавьте брокерский счёт. Обновления доступны через **Настройки → О программе**. [Руководство](https://github.com/DragonSavA/StockPortfolio#readme)'
